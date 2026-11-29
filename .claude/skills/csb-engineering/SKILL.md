@@ -38,7 +38,7 @@ Worker: index.ts (HTTP, CORS, routing) -> auth.ts / admin.ts (sessions, users, r
 | Service worker | Precache + cache-first offline shell | `src/sw.ts` |
 | API | Auth, CORS, validation, MongoDB access | `worker/src/` |
 
-**Golden rule:** views never call `fetch` or IndexedDB directly. They call module data functions or core services.
+**Golden rule:** views never call `fetch` or IndexedDB directly. They call module data functions or core services. Third-party HTTP (Hugging Face, online model APIs) goes through `src/core/http.ts` (`getJson`, `postEventStream`), which adds timeouts and typed errors.
 
 ## TypeScript Rules
 
@@ -66,7 +66,7 @@ Worker: index.ts (HTTP, CORS, routing) -> auth.ts / admin.ts (sessions, users, r
 1. Runtime dependencies: none, except the exception in rule 4. Implement natively first.
 2. A new package needs all of these: (a) it is impossible or unreasonable to build natively, (b) it uses the MIT licence, verified in its `package.json` and repository, (c) it is free with no paid tier needed, (d) it is maintained with no known CVEs, (e) the version is pinned exactly and at least two weeks old.
 3. `typescript` (Apache-2.0) is the only allowed non-MIT build dependency. `npm run licenses` fails on any non-MIT direct dependency that is not in its `ALLOWED_EXCEPTIONS` list.
-4. Approved exception (2026-11-29): the AI module (`src/modules/ai/`) uses the Desert Ant Labs SDKs `@desert-ant-labs/{clear,emo,redact,uhm,voz}` (Desert Ant Labs Source-Available License; free up to 100k monthly active devices, paid above), `@litertjs/core` (Apache-2.0), `onnxruntime-web` (MIT), and `@wllama/wllama` (MIT, for the Chat tab). Desert Ant 6.0.0 was less than two weeks old when it was pinned. The SDKs send device licence events to `events.desertant.com`; they and wllama download weights from Hugging Face. Import the Desert Ant SDKs only from `src/modules/ai/models.worker.ts` and wllama only from `src/modules/ai/chat.worker.ts`, never on the main thread. Do not add other packages under this exception.
+4. Approved exception (2026-11-29): the AI and Chat modules (`src/modules/ai/`, `src/modules/chat/`) use the Desert Ant Labs SDKs `@desert-ant-labs/{clear,emo,redact,uhm,voz}` (Desert Ant Labs Source-Available License; free up to 100k monthly active devices, paid above), `@litertjs/core` (Apache-2.0), `onnxruntime-web` (MIT), `@wllama/wllama` and `@wllama/wllama-compat` (MIT, Chat; the compat build is the 32-bit WebAssembly Safari needs), and `pdfjs-dist` (Apache-2.0, PDF text in Chat). Desert Ant 6.0.0 was less than two weeks old when it was pinned. The SDKs send device licence events to `events.desertant.com`; they and wllama download weights from Hugging Face. Import the Desert Ant SDKs only from `src/modules/ai/models.worker.ts` and wllama only from `src/modules/chat/chat.worker.ts`, never on the main thread. Import `pdfjs-dist` only from `src/modules/chat/attachments.ts`, as a dynamic import. Do not add other packages under this exception.
 4. Run Wrangler via `npx wrangler@<pinned>`; it is not a dependency.
 
 ## Change Management

@@ -1,7 +1,8 @@
 import type { LoudnessPreset } from '@desert-ant-labs/clear';
 import { el, replaceChildren } from '../../core/dom';
 import { button, downloadBlob, dropZone, field, selectControl } from '../../core/ui';
-import { baseName, encodeWav, formatTimestamp, mixToMono } from './data';
+import { encodeWav } from '../../core/wav';
+import { baseName, formatTimestamp, mixToMono } from './data';
 import { createModelClient, decodeAudioFile } from './engine';
 import { fileSummary, modelNote, progressReporter, runTask, setStatus, stats, statusLine, type Panel } from './panel';
 

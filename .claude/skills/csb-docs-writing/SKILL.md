@@ -1,6 +1,6 @@
 ---
 name: csb-docs-writing
-description: Writing rules, article structure, front matter, and the Markdown subset for the Docs module (src/modules/docs/articles/*.md). Use when adding, rewriting, or editing any Docs article, or when changing the Docs Markdown renderer.
+description: Writing rules, article structure, front matter, and the Markdown subset for the Docs module (src/modules/docs/articles/*.md). Use when adding, rewriting, or editing any Docs article, or when changing the Markdown renderer (src/core/markdown/, shared by Docs and Chat).
 ---
 
 # Docs Articles

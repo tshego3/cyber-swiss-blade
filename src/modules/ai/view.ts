@@ -2,7 +2,6 @@ import '../tools.css';
 import './ai.css';
 import type { ModuleContext, Unmount } from '../../core/types';
 import { moduleHeader } from '../../core/ui';
-import { chatPanel } from './chat-view';
 import { clearPanel } from './clear-view';
 import { emoPanel } from './emo-view';
 import type { Panel } from './panel';
@@ -18,7 +17,6 @@ interface Tool {
 }
 
 const TOOLS: readonly [Tool, ...Tool[]] = [
-  { id: 'chat', label: 'Chat', subtitle: 'Chat with a small language model that runs in this browser.', create: chatPanel },
   { id: 'redact', label: 'Redact', subtitle: 'Replace personal data with numbered placeholders, then restore it later.', create: redactPanel },
   { id: 'emo', label: 'Emo', subtitle: 'Get emoji suggestions for short text as you type.', create: emoPanel },
   { id: 'voz', label: 'Voz', subtitle: 'Turn speech into text with a timing for every word.', create: vozPanel },

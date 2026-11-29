@@ -11,6 +11,7 @@ const ALLOWED_EXCEPTIONS = new Map([
   ['@desert-ant-labs/uhm', DESERT_ANT],
   ['@desert-ant-labs/voz', DESERT_ANT],
   ['@litertjs/core', 'Apache-2.0: LiteRT.js runtime required by the Desert Ant SDKs (approved exception)'],
+  ['pdfjs-dist', 'Apache-2.0: Mozilla PDF.js, reads text from PDF attachments in Chat (approved exception)'],
 ]);
 
 /** @param {string} directory @returns {string[]} */

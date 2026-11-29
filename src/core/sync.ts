@@ -6,6 +6,8 @@ import type { SyncState } from './types';
 
 const LAST_SYNC_KEY = 'last-synced-at';
 const MAX_ROUNDS = 10;
+// The Worker rejects bodies over 1 MB. Pushes stop at this many bytes per request, leaving room for the envelope.
+export const PUSH_BYTE_BUDGET = 700_000;
 const MAX_PASSES = 3;
 const LOCAL_CHANGE_DELAY_MS = 2_000;
 const INTERVAL_MS = 5 * 60_000;
@@ -22,6 +24,26 @@ export interface SyncEngine {
 interface PreparedCollection {
   readonly request: CollectionSyncRequest;
   readonly pushed: readonly OutboxEntry[];
+  // More changes wait in the outbox than this request carries.
+  readonly deferred: boolean;
+}
+
+interface Budget {
+  remaining: number;
+  used: boolean;
+}
+
+// How many changes fit, in order, within the remaining bytes. The first change of a request always goes,
+// so one change larger than the budget is still sent instead of blocking every later change.
+export function countWithinBudget(sizes: readonly number[], remaining: number, firstInRequest: boolean): number {
+  let total = 0;
+  let count = 0;
+  for (const size of sizes) {
+    if (total + size > remaining && !(firstInRequest && count === 0)) break;
+    total += size;
+    count += 1;
+  }
+  return count;
 }
 
 export function createSyncEngine(collections: () => readonly string[]): SyncEngine {
@@ -130,8 +152,9 @@ async function syncRounds(auth: ApiAuth, collections: readonly string[], sameUse
 
 async function syncRound(auth: ApiAuth, collections: readonly string[], sameUser: () => boolean): Promise<boolean> {
   const prepared = new Map<string, PreparedCollection>();
+  const budget: Budget = { remaining: PUSH_BYTE_BUDGET, used: false };
   for (const collection of collections) {
-    prepared.set(collection, await prepareCollection(collection));
+    prepared.set(collection, await prepareCollection(collection, budget));
   }
   const response = await postSync(auth, {
     collections: Object.fromEntries([...prepared].map(([collection, entry]) => [collection, entry.request])),
@@ -143,20 +166,29 @@ async function syncRound(auth: ApiAuth, collections: readonly string[], sameUser
     const result = response.collections[collection];
     if (!result) continue;
     await applySyncResult(collection, entry.pushed, result.records, result.cursor);
-    hasMore ||= result.hasMore || entry.pushed.length === MAX_CHANGES_PER_COLLECTION;
+    hasMore ||= result.hasMore || entry.deferred;
   }
   return hasMore;
 }
 
-async function prepareCollection(collection: string): Promise<PreparedCollection> {
-  const pushed = (await listOutbox(collection)).slice(0, MAX_CHANGES_PER_COLLECTION);
-  const changes: SyncRecord[] = [];
-  for (const entry of pushed) {
+async function prepareCollection(collection: string, budget: Budget): Promise<PreparedCollection> {
+  const outbox = await listOutbox(collection);
+  const candidates = outbox.slice(0, MAX_CHANGES_PER_COLLECTION);
+  const loaded: { readonly entry: OutboxEntry; readonly change: SyncRecord | null }[] = [];
+  for (const entry of candidates) {
     const record = await getRecord(collection, entry.id);
-    if (record) changes.push({ id: record.id, updatedAt: record.updatedAt, deleted: record.deleted, data: record.data });
+    loaded.push({ entry, change: record ? { id: record.id, updatedAt: record.updatedAt, deleted: record.deleted, data: record.data } : null });
   }
-  return { pushed, request: { since: await getCursor(collection), changes } };
+  const sizes = loaded.map(({ change }) => (change ? encoder.encode(JSON.stringify(change)).length : 0));
+  const count = countWithinBudget(sizes, budget.remaining, !budget.used);
+  const taken = loaded.slice(0, count);
+  budget.remaining -= sizes.slice(0, count).reduce((sum, size) => sum + size, 0);
+  budget.used ||= count > 0;
+  const changes = taken.flatMap(({ change }) => (change ? [change] : []));
+  return { pushed: taken.map(({ entry }) => entry), deferred: count < outbox.length, request: { since: await getCursor(collection), changes } };
 }
+
+const encoder = new TextEncoder();
 
 async function countPending(): Promise<number> {
   return (await listOutbox()).length;

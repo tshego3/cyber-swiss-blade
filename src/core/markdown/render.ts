@@ -1,12 +1,23 @@
-import { el, type Child } from '../../core/dom';
-import { icon, type IconName } from '../../core/icons';
-import { copyToClipboard } from '../../core/ui';
+import './markdown.css';
+import { el, type Child } from '../dom';
+import { icon, type IconName } from '../icons';
+import { copyToClipboard } from '../ui';
 import { highlight } from './highlight';
 import type { Block, CalloutKind, Inline, ListItem } from './markdown';
 
 export interface RenderOptions {
-  readonly slug: string;
-  readonly onAnchor: (id: string) => void;
+  // Returns the URL to link to, or null to render the link text without a link.
+  readonly resolveHref: (href: string) => string | null;
+  // Called for "#heading" links. Without it, those links render as text.
+  readonly onAnchor?: (id: string) => void;
+  // Heading IDs are for one document per page. Turn them off where many documents share a page.
+  readonly headingIds?: boolean;
+  // 'show' loads https images. 'link' never loads them and shows a link instead (for untrusted text).
+  readonly images: 'show' | 'link';
+}
+
+export function externalHref(href: string): string | null {
+  return /^(https?:|mailto:)/i.test(href) ? href : null;
 }
 
 const CALLOUT_LABELS: Readonly<Record<CalloutKind, string>> = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' };
@@ -59,21 +70,6 @@ export function languageLabel(lang: string): string {
   return LANGUAGE_LABELS[lang] ?? (lang ? lang.toUpperCase() : 'Code');
 }
 
-export function resolveHref(href: string, slug: string): string | null {
-  if (href.startsWith('#')) return href.length > 1 ? `#/docs/${slug}/${encodeURIComponent(href.slice(1))}` : null;
-  if (href.startsWith('doc:')) {
-    const [target = '', anchor] = href.slice(4).split('#');
-    if (!/^[a-z0-9-]+$/.test(target)) return null;
-    return anchor ? `#/docs/${target}/${encodeURIComponent(anchor)}` : `#/docs/${target}`;
-  }
-  if (href.startsWith('app:')) {
-    const target = href.slice(4);
-    return /^[a-z0-9-]+(?:\/[^?#\s]*)?(?:\?[^#\s]*)?$/.test(target) ? `#/${target}` : null;
-  }
-  if (/^(https?:|mailto:)/i.test(href)) return href;
-  return null;
-}
-
 export function renderBlocks(blocks: readonly Block[], options: RenderOptions): Child[] {
   return blocks.map((block) => renderBlock(block, options));
 }
@@ -96,8 +92,8 @@ function renderBlock(block: Block, options: RenderOptions): Child {
         ...renderBlocks(block.blocks, options),
       ]);
     case 'table':
-      return el('div', { class: 'doc-table-wrap', attrs: { tabindex: 0, role: 'region', 'aria-label': 'Table' } }, [
-        el('table', { class: 'doc-table' }, [
+      return el('div', { class: 'prose-table-wrap', attrs: { tabindex: 0, role: 'region', 'aria-label': 'Table' } }, [
+        el('table', { class: 'prose-table' }, [
           el('thead', {}, [el('tr', {}, block.head.map((cell, column) => el('th', { attrs: { 'data-align': block.align[column] ?? undefined, scope: 'col' } }, renderInline(cell, options))))]),
           el('tbody', {}, block.rows.map((row) => el('tr', {}, row.map((cell, column) => el('td', { attrs: { 'data-align': block.align[column] ?? undefined } }, renderInline(cell, options)))))),
         ]),
@@ -109,7 +105,7 @@ function renderBlock(block: Block, options: RenderOptions): Child {
 
 function renderHeading(level: number, id: string, children: readonly Inline[], options: RenderOptions): HTMLElement {
   const content = renderInline(children, options);
-  const attrs = { id, tabindex: -1 };
+  const attrs = options.headingIds === false ? {} : { id, tabindex: -1 };
   if (level <= 2) return el('h2', { attrs }, content);
   if (level === 3) return el('h3', { attrs }, content);
   if (level === 4) return el('h4', { attrs }, content);
@@ -141,7 +137,7 @@ export function renderInline(nodes: readonly Inline[], options: RenderOptions): 
       case 'del':
         return el('del', {}, renderInline(node.children, options));
       case 'image':
-        return image(node.src, node.alt);
+        return image(node.src, node.alt, options);
       case 'link':
         return link(node.href, node.children, options);
     }
@@ -149,29 +145,31 @@ export function renderInline(nodes: readonly Inline[], options: RenderOptions): 
 }
 
 function link(href: string, children: readonly Inline[], options: RenderOptions): Child {
-  const resolved = resolveHref(href, options.slug);
+  const resolved = options.resolveHref(href);
   const content = renderInline(children, options);
   if (!resolved) return el('span', {}, content);
-  if (href.startsWith('#')) {
+  const { onAnchor } = options;
+  if (href.startsWith('#') && onAnchor) {
     const id = href.slice(1);
     return el('a', { attrs: { href: resolved }, on: { click: (event) => {
       event.preventDefault();
-      options.onAnchor(id);
+      onAnchor(id);
     } } }, content);
   }
   if (/^https?:/i.test(resolved)) return el('a', { class: 'external', attrs: { href: resolved, target: '_blank', rel: 'noopener noreferrer' } }, content);
   return el('a', { attrs: { href: resolved } }, content);
 }
 
-function image(src: string, alt: string): Child {
+function image(src: string, alt: string, options: RenderOptions): Child {
   if (!/^https:\/\//i.test(src)) return el('span', { class: 'image-missing', text: alt ? `Image: ${alt}` : 'Image' });
+  if (options.images === 'link') return el('a', { class: 'external', text: alt ? `Image: ${alt}` : 'Open image', attrs: { href: src, target: '_blank', rel: 'noopener noreferrer' } });
   const fallback = el('a', { class: 'image-missing external', text: alt ? `Image: ${alt}` : 'Open image', attrs: { href: src, target: '_blank', rel: 'noopener noreferrer', hidden: true } });
   const picture = el('img', { attrs: { src, alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' } });
   picture.addEventListener('error', () => {
     picture.hidden = true;
     fallback.hidden = false;
   }, { once: true });
-  return el('span', { class: 'doc-image' }, [picture, fallback]);
+  return el('span', { class: 'prose-image' }, [picture, fallback]);
 }
 
 export function codeBlock(code: string, lang: string): HTMLElement {

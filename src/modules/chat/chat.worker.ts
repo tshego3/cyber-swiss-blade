@@ -3,8 +3,13 @@
 // The published @wllama/wllama@3.6.0 has "main": "index.js" but ships no such file, so import the ESM build directly.
 import { LoggerWithoutDebug, ModelManager, Wllama, WllamaError, type ChatCompletionChunk } from '@wllama/wllama/esm/index.js';
 import wllamaWasmUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url';
-import { resolveGpuLayers } from './chat-data';
-import type { ChatErrorType, ChatReply, ChatRequest, ChatTask } from './chat-protocol';
+// Safari has no WebAssembly Memory64 or JSPI, so wllama switches to this 32-bit build there. Served from this site, not the CDN.
+import compatWasmUrl from '@wllama/wllama-compat/wasm/wllama.wasm?url';
+import compatWorkerUrl from '@wllama/wllama-compat/wasm/wllama.js?url';
+import { isHttpError, postEventStream, type HttpError } from '../../core/http';
+import { resolveGpuLayers } from './catalog';
+import type { ChatBackend, ChatErrorType, ChatReply, ChatRequest, ChatTask } from './protocol';
+import { parseRemoteEvent, remoteRequestBody, type RemoteTurn } from './remote';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -20,7 +25,21 @@ function post(reply: ChatReply): void {
 // Plain objects thrown by this worker. Library errors are classified by class below.
 const ABORTED = { name: 'AbortError' };
 const NOT_LOADED = { failure: 'load' };
+// The smallest module with a 64-bit memory: (module (memory i64 1)).
+const MEMORY64_PROBE = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x05, 0x03, 0x01, 0x04, 0x01]);
+// A runtime crash inside wllama's own worker can leave loadModel() unsettled, so a load has a time limit.
+const LOAD_TIMEOUT_MS = 300_000;
+const REMOTE_FAILED = { failure: 'remote-failed' };
+const REMOTE_TIMEOUT_MS = 60_000;
 const MEMORY_PATTERN = /out of memory|\boom\b|cannot enlarge memory|could not allocate|failed to allocate/i;
+
+function remoteError(error: HttpError): ChatErrorType | 'aborted' {
+  if (error.type === 'aborted') return 'aborted';
+  if (error.status === 401) return 'remote-auth';
+  if (error.status === 403) return 'remote-refused';
+  if (error.status === 429) return 'remote-limit';
+  return error.type === 'network' || error.type === 'timeout' ? 'remote-network' : 'remote-failed';
+}
 
 function field(error: unknown, key: 'name' | 'message' | 'failure'): string {
   if (typeof error !== 'object' || error === null || !(key in error)) return '';
@@ -33,7 +52,9 @@ function classify(error: unknown, fallback: ChatErrorType): ChatErrorType | 'abo
   const name = field(error, 'name');
   const message = field(error, 'message');
   if (name === 'AbortError') return 'aborted';
+  if (isHttpError(error)) return remoteError(error);
   if (field(error, 'failure') === 'load') return 'load';
+  if (field(error, 'failure') === 'remote-failed') return 'remote-failed';
   if (name === 'QuotaExceededError' || /unknown transient reason/i.test(message)) return 'storage';
   if (MEMORY_PATTERN.test(message)) return 'oom';
   if (!(error instanceof WllamaError)) return fallback;
@@ -51,6 +72,28 @@ async function gpuLayers(bytes: number): Promise<number> {
   return resolveGpuLayers(bytes, adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize);
 }
 
+// wllama checks Memory64 by creating a 64-bit WebAssembly.Memory. Safari 26 accepts that object but cannot
+// compile Memory64 modules, so wllama picks the wrong build. Validating a real module is reliable.
+function supportsMemory64(): boolean {
+  try {
+    return WebAssembly.validate(MEMORY64_PROBE);
+  } catch {
+    return false;
+  }
+}
+
+function useCompatBuild(instance: Wllama): void {
+  instance.setCompat({ worker: compatWorkerUrl, wasm: compatWasmUrl });
+  if (supportsMemory64()) return;
+  const defaults = instance.getWorkerResources.bind(instance);
+  instance.getWorkerResources = () => ({
+    ...defaults(),
+    wasmPath: new URL(compatWasmUrl, self.location.href).href,
+    jsPath: new URL(compatWorkerUrl, self.location.href).href,
+    compat: true,
+  });
+}
+
 async function unload(): Promise<void> {
   const current = wllama;
   wllama = null;
@@ -63,12 +106,19 @@ async function loadBlobs(blobs: Blob[], nCtx: number, signal: AbortSignal): Prom
   if (signal.aborted) throw ABORTED;
   const bytes = blobs.reduce((sum, blob) => sum + blob.size, 0);
   const instance = new Wllama({ default: wllamaWasmUrl }, { allowOffline: true, suppressNativeLog: true, logger: LoggerWithoutDebug });
+  useCompatBuild(instance);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(NOT_LOADED), LOAD_TIMEOUT_MS);
+  });
   try {
-    await startModel(instance, blobs, nCtx, bytes);
+    await Promise.race([startModel(instance, blobs, nCtx, bytes), timeout]);
     if (signal.aborted) throw ABORTED;
   } catch (error) {
     await instance.exit().catch(() => undefined);
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
   wllama = instance;
 }
@@ -113,35 +163,69 @@ async function removeCached(urls: readonly string[]): Promise<void> {
 }
 
 // llama.cpp may send reasoning as delta.reasoning_content, a field this wllama build does not type.
-// Wrap it in <think> tags so the view parses one text stream either way.
 function reasoningOf(delta: unknown): string {
   if (typeof delta !== 'object' || delta === null) return '';
   const value: unknown = Reflect.get(delta, 'reasoning_content');
   return typeof value === 'string' ? value : '';
 }
 
-async function generate(id: number, task: Extract<ChatTask, { kind: 'chat' }>, signal: AbortSignal): Promise<void> {
+// Wraps separate reasoning text in <think> tags, so the view parses one text stream from every backend.
+function thinkTagger(emit: (text: string) => void): (thought: string, text: string) => void {
+  let state: 'none' | 'open' | 'closed' = 'none';
+  return (thought, text) => {
+    if (thought) emit(state === 'none' ? `<think>${thought}` : thought);
+    if (thought && state === 'none') state = 'open';
+    if (!text) return;
+    if (state === 'open') emit('</think>');
+    if (state === 'open') state = 'closed';
+    emit(text);
+  };
+}
+
+// wllama takes images as raw bytes in an OpenAI-style content array, and only for a model with a projector.
+function localMessage(turn: RemoteTurn, vision: boolean): { role: RemoteTurn['role']; content: string } | { role: 'user'; content: ({ type: 'image'; data: ArrayBuffer } | { type: 'text'; text: string })[] } {
+  if (!vision || turn.role !== 'user' || !turn.images || turn.images.length === 0) return { role: turn.role, content: turn.content };
+  return { role: 'user', content: [...turn.images.map((image) => ({ type: 'image' as const, data: image.bytes })), { type: 'text' as const, text: turn.content }] };
+}
+
+async function generateLocal(task: Extract<ChatTask, { kind: 'chat' }>, signal: AbortSignal, write: (thought: string, text: string) => void): Promise<void> {
   if (!wllama) throw NOT_LOADED;
-  let reasoning: 'none' | 'open' | 'closed' = 'none';
-  const emit = (text: string): void => post({ id, type: 'token', text });
+  const vision = wllama.supportInputModality('image');
   await wllama.createChatCompletion({
-    messages: task.turns.map((turn) => ({ role: turn.role, content: turn.content })),
+    messages: task.turns.map((turn) => localMessage(turn, vision)),
     stream: true,
     temperature: task.temperature,
     max_tokens: task.maxTokens,
     abortSignal: signal,
     onData: (chunk: ChatCompletionChunk) => {
       const delta = chunk.choices[0]?.delta;
-      const thought = reasoningOf(delta);
-      const text = delta?.content ?? '';
-      if (thought) emit(reasoning === 'none' ? `<think>${thought}` : thought);
-      if (thought && reasoning === 'none') reasoning = 'open';
-      if (!text) return;
-      if (reasoning === 'open') emit('</think>');
-      if (reasoning === 'open') reasoning = 'closed';
-      emit(text);
+      write(reasoningOf(delta), delta?.content ?? '');
     },
   });
+}
+
+async function generateRemote(task: Extract<ChatTask, { kind: 'chat' }>, backend: Extract<ChatBackend, { kind: 'remote' }>, signal: AbortSignal, write: (thought: string, text: string) => void): Promise<void> {
+  await postEventStream(backend.url, {
+    body: remoteRequestBody(backend.model, task.turns, task.temperature, task.maxTokens),
+    headers: backend.apiKey ? { Authorization: `Bearer ${backend.apiKey}` } : {},
+    signal,
+    timeoutMs: REMOTE_TIMEOUT_MS,
+    onEvent: (data) => {
+      const delta = parseRemoteEvent(data);
+      if (delta.failed) throw REMOTE_FAILED;
+      write(delta.reasoning, delta.content);
+    },
+  });
+}
+
+async function generate(id: number, task: Extract<ChatTask, { kind: 'chat' }>, signal: AbortSignal): Promise<void> {
+  const write = thinkTagger((text) => post({ id, type: 'token', text }));
+  if (task.backend.kind === 'remote') return generateRemote(task, task.backend, signal, write);
+  return generateLocal(task, signal, write);
+}
+
+function loaded(id: number): void {
+  post({ id, type: 'loaded', vision: wllama?.supportInputModality('image') ?? false });
 }
 
 async function run(id: number, task: Exclude<ChatTask, { kind: 'stop' }>, signal: AbortSignal): Promise<void> {
@@ -155,13 +239,23 @@ async function run(id: number, task: Exclude<ChatTask, { kind: 'stop' }>, signal
       return post({ id, type: 'ok' });
     case 'load-urls':
       await loadBlobs(await download(id, task.urls, signal), task.nCtx, signal);
-      return post({ id, type: 'ok' });
+      return loaded(id);
     case 'load-files':
       await loadBlobs([...task.files], task.nCtx, signal);
-      return post({ id, type: 'ok' });
+      return loaded(id);
     case 'chat':
       await generate(id, task, signal);
       return post({ id, type: 'ok' });
+  }
+}
+
+// Listing and deleting files does not touch the model, so it runs beside a load or a reply.
+async function runUnguarded(id: number, task: Extract<ChatTask, { kind: 'list' | 'remove' }>): Promise<void> {
+  try {
+    await run(id, task, new AbortController().signal);
+  } catch (error) {
+    console.error(`Chat ${task.kind} failed`, error);
+    post({ id, type: 'failed', error: 'storage' });
   }
 }
 
@@ -175,6 +269,9 @@ const FALLBACK_ERROR: Readonly<Record<Exclude<ChatTask['kind'], 'stop'>, ChatErr
 
 async function handle({ id, task }: ChatRequest): Promise<void> {
   if (task.kind === 'stop') return controller?.abort();
+  // Loads and replies share the one model and the one stop control, so only one runs at a time.
+  if (controller && (task.kind === 'load-urls' || task.kind === 'load-files' || task.kind === 'chat')) return post({ id, type: 'failed', error: 'busy' });
+  if (task.kind === 'list' || task.kind === 'remove') return runUnguarded(id, task);
   const current = new AbortController();
   controller = current;
   try {

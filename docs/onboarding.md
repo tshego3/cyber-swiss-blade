@@ -19,6 +19,7 @@ Read these rules before you change the code.
 | Access by role | A tool is `public` or `restricted`. Restricted tools need a sign-in. Administrators give View and Edit permission to roles. |
 | Save locally first | The app saves all data on the device first. It uses the network only to sync. |
 | MIT licence only | A new package must have the MIT licence. You must also show that you cannot write it yourself. |
+| One exception | The AI tools (Chat and On-device AI) use approved packages: wllama, PDF.js, LiteRT.js, ONNX Runtime, and the Desert Ant Labs SDKs. `csb-engineering` lists them. Do not add packages under this exception. |
 | Keep code simple | If code needs a comment to explain it, make the code simpler. |
 
 The full rules are in the folder `.claude/skills/`. Read the skill that matches your work:
@@ -60,10 +61,13 @@ You do not need a MongoDB or Cloudflare account for this part.
 
 1. Click **AES Encryption**, then the **Text** tab. Encrypt a sentence. Then decrypt it.
 2. Click **Base64**. Encode a sentence.
-3. Press **Ctrl + K**. On macOS, press **Command + K**.
+3. Click **Text tools**, then the **Count** tab. Paste a paragraph.
+   **Result:** The counts change as you type.
+4. Click **Audio trimmer**. Drop a WAV or MP3 file, move the markers, and click **Play selection**.
+5. Press **Ctrl + K**. On macOS, press **Command + K**.
    **Result:** The command palette opens.
 
-> **NOTE:** Timesheet and Quotations show **Sign in**. They need a Worker and an account. Part 7 shows how to run the Worker on your computer.
+> **NOTE:** Timesheet, Quotations, and Chat show **Sign in**. They need a Worker and an account. Part 7 shows how to run the Worker on your computer. On-device AI needs no account, but its first run downloads a model (70 MB to 470 MB).
 
 ### 2.4 Stop the app
 
@@ -85,11 +89,15 @@ You do not need a MongoDB or Cloudflare account for this part.
 | `src/core/shape.ts` | Checks that saved data has the correct type. |
 | `src/core/sync.ts` | The sync engine. It sends changes and gets changes. |
 | `src/core/api.ts` | Calls to the Worker. |
+| `src/core/http.ts` | Calls to outside APIs (Hugging Face, online model APIs), with timeouts, typed errors, and streamed replies. |
+| `src/core/markdown/` | The Markdown parser and renderer for Docs and Chat. It makes DOM elements, never HTML strings. For model output, it shows images as links and opens links in a new tab. |
+| `src/core/wav.ts` | WAV encoding, for the Clear tool and the Audio trimmer. |
 | `src/core/session.ts` | Sign-in, the cached session, and the permission checks `canView()` and `canEdit()`. |
 | `src/core/auth-view.ts`, `admin-view.ts` | The sign-in screen, and the Administration screen for users, roles, and permissions. |
 | `shared/access.ts` | The list of restricted tools, their collections, and the default roles. The app and the Worker both read it. |
 | `src/modules/registry.ts` | The list of tools. |
-| `src/modules/<tool>/` | One tool: `timesheet`, `quotations`, `aes`, or `base64`. |
+| `src/modules/<tool>/` | One tool: `timesheet`, `quotations`, `aes`, `base64`, `text`, `audio`, `chat`, `ai`, or `docs`. |
+| `src/modules/chat/chat.worker.ts`, `src/modules/ai/models.worker.ts` | The Web Workers that run the AI models. All WebAssembly runs in workers, never on the main page. |
 | `src/styles/` | Colours, fonts, spacing, and the layout. |
 | `shared/` | Code that the app and the Worker both use. |
 | `worker/src/` | The Worker: routes (`index.ts`), accounts (`auth.ts`, `session.ts`), administration (`admin.ts`), sync (`sync.ts`), and the MongoDB connection (`mongo/`). |
@@ -104,11 +112,13 @@ You do not need a MongoDB or Cloudflare account for this part.
 3. After 2 seconds, the sync engine sends the outbox to the Worker.
 4. The Worker checks the session and the permissions of the user. To pull, the user needs View. To push, the user needs Edit.
 5. The Worker saves each record in MongoDB if it is newer. In owner-scoped collections, such as `timesheet_logs`, the Worker adds the user ID as `ownerId`.
-6. The Worker sends back records that changed on other devices. In owner-scoped collections, a user gets only their own records. Administrators get all records.
+6. The Worker sends back records that changed on other devices. In owner-scoped collections, a user gets only their own records. Administrators get all records. A screen that must show only the user's own records filters them, as Chat does.
 7. The app saves those records on the device.
 8. Open screens show the new data.
 
 > **NOTE:** Screens never call the network or the local database directly. They call the `data.ts` file of their tool.
+
+> **NOTE:** One sync request carries at most about 700 KB of changes, because the Worker rejects bodies over 1 MB. Keep single records small. Chat caps a saved message at 100,000 characters for this reason.
 
 ---
 

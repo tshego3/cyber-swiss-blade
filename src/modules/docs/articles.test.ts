@@ -3,7 +3,7 @@ import { MODULES } from '../registry';
 import { ARTICLES } from './catalog';
 import { buildEntry, isCategory, slugFromPath } from './entry';
 import { parseFrontMatter } from './front-matter';
-import { parseMarkdown, type Block, type Inline } from './markdown';
+import { parseMarkdown, type Block, type Inline } from '../../core/markdown/markdown';
 
 const SOURCES = import.meta.glob<string>('./articles/*.md', { query: '?raw', import: 'default', eager: true });
 const ARTICLE_FILES = Object.entries(SOURCES).map(([path, raw]) => ({ slug: slugFromPath(path), raw }));

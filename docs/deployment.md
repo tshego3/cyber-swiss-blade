@@ -562,6 +562,11 @@ The default access is:
 | --- | --- | --- |
 | Timesheet | Every user. Each person sees only their own timesheet. Administrators see the timesheets of all users. | Every user |
 | Quotations | Administrators only | Administrators only |
+| Chat | Every user. Each person sees only their own chats, prompts, and settings. | Every user |
+
+AES Encryption, Base64, Text tools, Audio trimmer, On-device AI, and Docs need no sign-in and have no permissions.
+
+> **NOTE:** For Timesheet and Chat, the sync sends the records of all users to the devices of administrators. Timesheet shows them on purpose. The Chat page shows only the administrator's own chats, but the other users' chats are in that device's browser storage.
 
 To give other people access to Quotations:
 
@@ -637,6 +642,8 @@ You can copy an existing Agile Report workbook (`.xlsx`) into your timesheet. Th
 | --- | --- | --- |
 | Change the app | Do step 4.5 (only `git add`, `git commit`, and `git push`). | GitHub deploys the new version. The app shows **A new version is ready**. Click **Reload**. |
 | Change the Worker | In Terminal, type `npm run worker:deploy`. | The new Worker is online after some seconds. |
+| Add or change a tool that syncs | A change to `shared/access.ts` (for example a new tool or a new type of data) needs both: push the app (step 4.5) and type `npm run worker:deploy`. | The Worker accepts the new data. Until you deploy it, the new data stays on each device and does not sync. |
+| Update to the version with Chat | Push the app (step 4.5). Type `npm run worker:deploy`. | Chat syncs chats, prompts, and settings. Every user gets Chat by default (step 5.3). |
 | Change the setup key | Do steps 3.6 and 3.7 (only `API_TOKEN`). | All users must sign in again, unless you use a separate session key. |
 | Use a separate session key (recommended) | Make a new value as in step 3.6. In the `worker` folder, type `npx wrangler@4.151.3 secret put SESSION_SECRET` and paste the value. | Sessions use this key, not the setup key. All users must sign in again one time. |
 | Reset the password of a user | In **Administration**, on the **Users** tab, click the edit icon. Type a **New password**. Click **Save user**. | The user signs in with the new password. Other sessions of the user end. |
@@ -686,6 +693,10 @@ The Worker log tells you why sync failed.
 | The website shows 404 errors. | The repository name must be `cyber-swiss-blade`. Use this name, or ask a developer to change `BASE` in `vite.config.ts`. |
 | The app shows an old version. | Click **Reload** on the update message. Or close all tabs of the app and open it again. |
 | The browser does not show an install option. | Open your **Website URL**. The address must start with `https://`. |
+| Chats do not show on your other devices. | The Worker does not know Chat yet. Type `npm run worker:deploy` (Part 6). |
+| Chat shows "The online API could not be reached." with Ollama or LM Studio. | The local server must allow your website. For Ollama, set `OLLAMA_ORIGINS` to your **Website URL** (and your own domain), for example `https://jsmith.github.io`, then restart Ollama. For LM Studio, turn on CORS in the server settings. |
+| A Chat model is slow in Safari. | Safari cannot run the faster 64-bit build, so Chat uses the 32-bit compat build. Use a smaller model, or Chrome or Edge. |
+| The **Actions** run takes longer than before, or the upload is large. | The AI tools add about 300 MB of runtime files. GitHub Pages allows 1 GB for each site and 100 MB for each file, so this is normal. |
 
 ---
 

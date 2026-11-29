@@ -29,6 +29,13 @@ export const MODULE_ACCESS = {
     defaultView: [ADMINISTRATORS],
     defaultEdit: [ADMINISTRATORS],
   },
+  chat: {
+    title: 'Chat',
+    collections: ['chat_conversations', 'chat_messages', 'chat_prompts', 'chat_settings'],
+    ownerScoped: ['chat_conversations', 'chat_messages', 'chat_prompts', 'chat_settings'],
+    defaultView: [REGISTERED],
+    defaultEdit: [REGISTERED],
+  },
 } as const satisfies Readonly<Record<string, ModuleAccess>>;
 
 export type RestrictedModuleId = keyof typeof MODULE_ACCESS;

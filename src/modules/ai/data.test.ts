@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseName, encodeWav, fillersPerMinute, formatTimestamp, isToolError, labelName, mixToMono, progressLabel, restorePlaceholders, toSrt } from './data';
+import { baseName, fillersPerMinute, formatTimestamp, isToolError, labelName, mixToMono, progressLabel, restorePlaceholders, toSrt } from './data';
 
 describe('ai helpers', () => {
   it('formats timestamps with tenths and adds hours only when needed', () => {
@@ -38,17 +38,6 @@ describe('ai helpers', () => {
   it('averages channels into one mono channel', () => {
     expect([...mixToMono([new Float32Array([1, 0.5]), new Float32Array([0, 0.5])])]).toEqual([0.5, 0.5]);
     expect(mixToMono([]).length).toBe(0);
-  });
-
-  it('writes a 16-bit PCM WAV header and clamps samples', () => {
-    const wav = encodeWav([new Float32Array([0, 1, -1, 2])], 48_000);
-    const view = new DataView(wav.buffer);
-    expect(new TextDecoder().decode(wav.slice(0, 4))).toBe('RIFF');
-    expect(new TextDecoder().decode(wav.slice(8, 12))).toBe('WAVE');
-    expect(view.getUint32(24, true)).toBe(48_000);
-    expect(view.getUint32(40, true)).toBe(8);
-    expect(wav.length).toBe(52);
-    expect([view.getInt16(44, true), view.getInt16(46, true), view.getInt16(48, true), view.getInt16(50, true)]).toEqual([0, 32767, -32768, 32767]);
   });
 
   it('groups words into subtitle cues at long pauses', () => {

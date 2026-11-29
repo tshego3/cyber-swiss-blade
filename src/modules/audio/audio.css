@@ -1,0 +1,15 @@
+.trim-wave {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.trim-range {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--accent-strong);
+}

@@ -1,5 +1,5 @@
 import { parseFrontMatter } from './front-matter';
-import { parseMarkdown, plainText, type Block, type Heading } from './markdown';
+import { parseMarkdown, plainText, type Block, type Heading } from '../../core/markdown/markdown';
 
 export const CATEGORIES = [
   'C# and .NET',

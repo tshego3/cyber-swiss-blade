@@ -55,5 +55,6 @@ You need no Worker code change, no IndexedDB schema bump, and no service worker 
 ## Boundaries
 
 - Modules never import from other modules. If two modules need the same behaviour, move it to `src/core/` (DOM/app) or `shared/` (also used by the Worker).
-- Modules never touch `localStorage`, `fetch`, or IndexedDB directly. Use repositories, or `getMeta`/`setMeta` for local-only state such as the running timer.
+- Modules never touch `localStorage`, `fetch`, or IndexedDB directly. Use repositories, or `getMeta`/`setMeta` for local-only state such as the running timer. For third-party APIs, use `src/core/http.ts`.
+- Rendered Markdown (Docs, Chat) uses `src/core/markdown/` (`parseMarkdown`, `renderBlocks`) inside a `.prose` element. For untrusted text such as model output, pass `resolveHref: externalHref`, `headingIds: false`, and `images: 'link'`.
 - Device-only tools (`collections: []`) must keep user data in memory or download it. They never persist secrets such as passwords.

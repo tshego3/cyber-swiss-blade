@@ -15,7 +15,7 @@ export interface ModuleView {
   readonly mount: (root: HTMLElement, context: ModuleContext) => Unmount;
 }
 
-export type ModuleCategory = 'Productivity' | 'Security' | 'Encoding' | 'AI' | 'Knowledge';
+export type ModuleCategory = 'Productivity' | 'Security' | 'Encoding' | 'Media' | 'AI' | 'Knowledge';
 
 export interface ToolModule {
   readonly id: string;

@@ -1,0 +1,231 @@
+.chat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* A fixed height keeps the composer still while a reply grows. */
+  height: min(60dvh, 640px);
+  min-height: 240px;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.chat-empty {
+  margin: auto;
+  font-size: var(--text-sm);
+}
+
+.chat-message {
+  display: grid;
+  gap: var(--space-2);
+  max-width: min(100%, 680px);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+.chat-user {
+  align-self: flex-end;
+  background: var(--accent-soft);
+}
+
+.chat-assistant {
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.chat-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-prose {
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.chat-prose > * + * {
+  margin-top: var(--space-3);
+}
+
+.chat-thinking summary,
+.chat-settings summary {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.chat-thinking .chat-text {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.chat-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0;
+}
+
+.chat-settings > .stack {
+  margin-top: var(--space-3);
+}
+
+.chat-layout {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.chat-sidebar:not(.is-open) .chat-list {
+  display: none;
+}
+
+.chat-list-toggle {
+  margin-left: auto;
+}
+
+.chat-main {
+  min-width: 0;
+}
+
+.chat-sidebar {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.chat-conversations,
+.chat-repos,
+.chat-prompts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-conversation,
+.chat-repo {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration) var(--ease),
+    background-color var(--duration) var(--ease);
+}
+
+.chat-conversation:hover,
+.chat-repo:hover {
+  background: var(--surface-2);
+}
+
+.chat-conversation[aria-current='true'] {
+  border-color: var(--border);
+  background: var(--accent-soft);
+}
+
+.chat-conversation-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-current {
+  font-weight: 500;
+}
+
+.chat-search > .input {
+  flex: 1 1 220px;
+}
+
+.chat-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-files:empty {
+  display: none;
+}
+
+.chat-file {
+  gap: var(--space-1);
+}
+
+.chat-file-remove {
+  min-width: 24px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--text-base);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-note {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.chat-prompt {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-prompt-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (min-width: 1100px) {
+  .chat-layout {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .chat-sidebar:not(.is-open) .chat-list {
+    display: block;
+  }
+
+  .chat-list-toggle {
+    display: none;
+  }
+
+  .chat-sidebar > .row > .button-primary {
+    flex: 1;
+  }
+
+  .chat-sidebar {
+    position: sticky;
+    top: var(--space-6);
+    max-height: calc(100dvh - var(--space-12));
+    overflow-y: auto;
+  }
+}

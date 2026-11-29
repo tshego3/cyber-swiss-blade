@@ -8,7 +8,10 @@ Cyber Swiss Blade is a set of developer tools in one app. You can install it on 
 | Quotations | Quotes, deposit invoices, final invoices, payments, clients, and a service catalogue. You can print each document to PDF. | On the device. It syncs to MongoDB. Shared by the people who have access. |
 | AES Encryption | Encrypts and decrypts files and text with a password. Files use the app format (`.csb`) or AES Crypt version 2 (`.aes`), which AES Crypt, pyAesCrypt, and the earlier JS AES File Encryption tool can also open. | On the device only. |
 | Base64 | Changes text and files to Base64, and back. A link such as `#/base64?token=<Base64>` opens the decoded value. An old `?token=<Base64>` link also works when its address points to this app. | On the device only. |
-| Text tools | Joins multi-line text into one line with a space, a comma, or no separator. | On the device only. |
+| Text tools | Joins multi-line text into one line with a space, a comma, or no separator. Counts characters (spaces and line breaks included), words, lines, UTF-8 bytes, and the JavaScript length. | On the device only. |
+| Audio trimmer | Cuts an audio file between two markers, with a waveform and a preview. WAV files are cut without re-encoding. Other formats are saved as 16-bit WAV. | On the device only. |
+| Chat | Chats with a GGUF model that runs in the browser (wllama), or with an OpenAI-compatible online API. Searches Hugging Face for models. Reads text, PDF, image, and video attachments. Shows formatted replies. Saves prompts. | Chats, prompts, and settings sync to MongoDB. Each person sees only their own. Models stay in browser storage. Attachment contents and API keys stay on the device. |
+| On-device AI | Redacts personal data, suggests emoji, transcribes speech, finds filler words, and cleans up speech audio, with the Desert Ant Labs models. | On the device only. Models stay in the browser cache. |
 | Docs | Guides, cheat sheets, and code samples, with search, page navigation, and code highlighting. | In the app files. The text works offline. Images in some articles load from the web. |
 
 ## Start here
@@ -20,7 +23,7 @@ Cyber Swiss Blade is a set of developer tools in one app. You can install it on 
 
 ## Accounts and roles
 
-Timesheet and Quotations need a sign-in. AES Encryption, Base64, Text tools, and Docs do not.
+Timesheet, Quotations, and Chat need a sign-in. AES Encryption, Base64, Text tools, Audio trimmer, On-device AI, and Docs do not.
 
 | Part | What it does |
 | --- | --- |
@@ -55,7 +58,7 @@ Data on the device              Keeps the database password
 
 | Folder | What it contains |
 | --- | --- |
-| `src/core/` | The shared parts: layout, router, local database, sync, screen parts, and theme. |
+| `src/core/` | The shared parts: layout, router, local database, sync, screen parts, and theme. Also the Markdown renderer (`markdown/`, used by Docs and Chat), HTTP for outside APIs (`http.ts`), and WAV encoding (`wav.ts`). |
 | `src/modules/<tool>/` | One tool. `module.ts` describes it. `view.ts` loads only when you open the tool. |
 | `src/styles/` | Colours, fonts, spacing, and layout. |
 | `shared/` | Code that the app and the Worker both use. |
@@ -135,7 +138,15 @@ MONGODB_TEST_URI='mongodb+srv://user:pass@cluster.example.mongodb.net/' npx vite
 
 ## Packages
 
-The app and the Worker use no packages when they run. All their code is in this project.
+The Worker uses no packages when it runs. The app uses packages only in the AI tools (Chat and On-device AI), as an approved exception to the project rules. They load only when you open those tools, and their models run in Web Workers.
+
+| Package | Licence | Use |
+| --- | --- | --- |
+| `@wllama/wllama`, `@wllama/wllama-compat` | MIT | Runs GGUF models in Chat. The compat build is the 32-bit WebAssembly that Safari needs. |
+| `pdfjs-dist` | Apache-2.0 | Reads the text of PDF attachments in Chat. |
+| `@desert-ant-labs/clear`, `emo`, `redact`, `uhm`, `voz` | Desert Ant Labs Source-Available License | The On-device AI models. Free up to 100,000 monthly active devices. They send device licence events to `events.desertant.com`. |
+| `@litertjs/core` | Apache-2.0 | The runtime for Redact, Emo, Uhm, and Clear. |
+| `onnxruntime-web` | MIT | The runtime for Voz. |
 
 These packages are for building and testing only:
 
@@ -145,7 +156,7 @@ These packages are for building and testing only:
 | `typescript` | Apache-2.0 | The TypeScript compiler. The project rules allow it. |
 | `wrangler` (with `npx`) | MIT or Apache-2.0 | Sends the Worker to Cloudflare |
 
-Some packages inside these tools have other licences, for example ISC, BSD, and MPL-2.0. They do not go into the app. `npm run licenses` shows the full list.
+Some packages inside these packages have other licences, for example ISC, BSD, and MPL-2.0. `npm run licenses` shows the full list and fails on any package that is not MIT and not an approved exception.
 
 ## Limits
 
@@ -154,7 +165,10 @@ Some packages inside these tools have other licences, for example ISC, BSD, and 
 | Cloudflare free plan | 100,000 requests each day. 10 ms of CPU time for each request. |
 | MongoDB free cluster | 512 MB of data. |
 | Database password | Use only letters and digits. |
-| One sync round | Sends up to 200 changes and gets up to 500 records for each type of data. |
+| One sync round | Sends up to 200 changes for each type of data, and at most about 700 KB in one request. Gets up to 500 records for each type of data. |
+| Chat messages | A saved message keeps at most 100,000 characters. The model still gets the full text when you send it. |
+| Chat models | 266 MB to 770 MB each, in browser storage. On Safari, models run slower because they use the 32-bit compat build. |
+| Website size | About 300 MB, because of the AI runtimes. GitHub Pages allows 1 GB for each site and 100 MB for each file. |
 | AES files | The file must fit in the memory of the device. |
 | Sign-in attempts | 5 wrong passwords lock the account for 15 minutes. |
 | Sessions | A session lasts 30 days. A password change ends the other sessions of the user. |

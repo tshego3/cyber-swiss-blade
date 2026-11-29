@@ -2,7 +2,7 @@ import '../tools.css';
 import { el } from '../../core/dom';
 import type { ModuleContext, Unmount } from '../../core/types';
 import { button, copyToClipboard, field, moduleHeader, segmented } from '../../core/ui';
-import { joinLines, type Separator } from './convert';
+import { countText, joinLines, type Separator, type TextCounts } from './convert';
 
 const SEPARATOR_OPTIONS = [
   { value: 'space', label: 'Space' },
@@ -10,10 +10,24 @@ const SEPARATOR_OPTIONS = [
   { value: 'none', label: 'Nothing' },
 ] as const satisfies readonly { value: Separator; label: string }[];
 
-export function mount(root: HTMLElement, _context: ModuleContext): Unmount {
+const COUNT_LABELS: readonly (readonly [keyof TextCounts, string])[] = [
+  ['characters', 'Characters'],
+  ['charactersWithoutWhitespace', 'Without whitespace'],
+  ['whitespace', 'Whitespace'],
+  ['words', 'Words'],
+  ['lines', 'Lines'],
+  ['utf8Bytes', 'UTF-8 bytes'],
+  ['utf16Length', 'JS length'],
+];
+
+export function mount(root: HTMLElement, context: ModuleContext): Unmount {
+  const mode = context.path[0] === 'count' ? 'count' : 'join';
   root.append(
-    moduleHeader({ title: 'Text tools', subtitle: 'Clean up text. Everything stays on this device.' }, 'Text tools', [{ label: 'Join lines', href: '#/text', active: true }]),
-    joinLinesPanel(),
+    moduleHeader({ title: 'Text tools', subtitle: 'Clean up and measure text. Everything stays on this device.' }, 'Text tools', [
+      { label: 'Join lines', href: '#/text', active: mode === 'join' },
+      { label: 'Count', href: '#/text/count', active: mode === 'count' },
+    ]),
+    mode === 'count' ? countPanel() : joinLinesPanel(),
   );
   return () => root.replaceChildren();
 }
@@ -45,5 +59,25 @@ function joinLinesPanel(): HTMLElement {
     ]),
     output,
     status,
+  ]);
+}
+
+function countPanel(): HTMLElement {
+  const input = el('textarea', { class: 'input', attrs: { rows: 12, placeholder: 'Type or paste text to count', 'aria-label': 'Text to count', spellcheck: 'false' } });
+  const values = new Map(COUNT_LABELS.map(([key]) => [key, el('dd', { class: 'mono', text: '0' })]));
+  const update = (): void => {
+    const counts = countText(input.value);
+    values.forEach((value, key) => (value.textContent = counts[key].toLocaleString()));
+  };
+  input.addEventListener('input', update);
+
+  return el('section', { class: 'card tool-panel stack' }, [
+    field('Text', input),
+    el(
+      'dl',
+      { class: 'stats', attrs: { 'aria-live': 'polite' } },
+      COUNT_LABELS.map(([key, label]) => el('div', { class: 'stat' }, [el('dt', { text: label }), values.get(key)])),
+    ),
+    el('p', { class: 'field-hint', text: 'Characters include spaces, tabs, and line breaks. An emoji or a Windows line break counts as 1. JS length counts UTF-16 code units, like String.length.' }),
   ]);
 }

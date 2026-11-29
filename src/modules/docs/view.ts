@@ -5,8 +5,9 @@ import type { ModuleContext, Unmount } from '../../core/types';
 import { button, emptyState, errorState, loadingState } from '../../core/ui';
 import { ARTICLES, findArticle, loadArticleBody, neighbours } from './catalog';
 import { CATEGORIES, searchEntries, type ArticleEntry } from './entry';
-import { parseMarkdown, type Heading } from './markdown';
-import { renderBlocks } from './render';
+import { parseMarkdown, type Heading } from '../../core/markdown/markdown';
+import { renderBlocks } from '../../core/markdown/render';
+import { resolveHref } from './links';
 
 export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   const slug = context.path[0] ?? '';
@@ -58,7 +59,7 @@ async function showArticle(entry: ArticleEntry, anchor: string, content: HTMLEle
   const articleElement = el('article', { class: 'doc-article' }, [
     articleHeader(entry),
     headings.length > 1 && toc.inline,
-    el('div', { class: 'doc-body' }, renderBlocks(blocks, { slug: entry.slug, onAnchor: scrollTo })),
+    el('div', { class: 'prose' }, renderBlocks(blocks, { resolveHref: (href) => resolveHref(href, entry.slug), onAnchor: scrollTo, images: 'show' })),
     articleFooter(entry),
   ]);
   replaceChildren(content, [articleElement]);
