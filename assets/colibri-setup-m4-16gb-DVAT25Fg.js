@@ -134,6 +134,7 @@ c/coli serve --model ~/colibri-models/qwen3-coder-30b --cap 32
 | Start | Open Terminal, type \`cd colibri\`, then run the command from [Start the server](#start-the-server). |
 | Stop | Push **Ctrl + C** in the server Terminal window. |
 | Update | Stop the server, then run \`git pull\` and \`./start-here.sh --no-start --no-browser\`. |
+| Uninstall | See [Uninstall colibri](#uninstall-colibri). |
 
 ## What to expect
 
@@ -142,6 +143,214 @@ c/coli serve --model ~/colibri-models/qwen3-coder-30b --cap 32
 - The next questions are faster.
 - Ask short, specific questions, for example "Explain this function." Long tasks with many steps are very slow.
 - If your Mac becomes slow, open **Activity Monitor** and click **Memory**. If the **Memory Pressure** graph is yellow or red, close applications that you do not use.
+
+## Uninstall colibri
+
+colibri has no uninstall command. This script stops the server and deletes all the files that colibri makes. It runs in the macOS Terminal.
+
+The script deletes these items:
+
+| Item | Location |
+| --- | --- |
+| The colibri folder and its built program | The folder of the \`launcher\` in \`setup.json\`, else \`~/colibri\` (change it with \`--repo\`) |
+| The models | \`~/colibri-models\`, and the model folder in \`setup.json\` if it is in a different location |
+| The configuration and the logs | \`~/Library/Application Support/colibri\` (or \`$COLI_SETUP_HOME\`) |
+| The benchmark cache | \`~/.cache/colibri\` |
+| The temporary files | \`coli-serve-*\`, \`coli-v4-prompt-*\`, \`coli-doc-*\`, and \`colibri-tui-server.log\` in \`$TMPDIR\` |
+| A manual \`make install\` | \`/usr/local/bin/coli\`, \`/usr/local/libexec/colibri\`, and the same paths in \`~/.local\` |
+
+The script keeps Homebrew, git, Python, the Apple developer tools, and VS Code. Other software can use them.
+
+| Option | Result |
+| --- | --- |
+| \`--repo PATH\` | Use this colibri folder. |
+| \`--cline\` | Also remove the Cline extension and its settings from VS Code. |
+| \`--brew\` | Also remove the Homebrew package \`libomp\`, if no other Homebrew package needs it. |
+| \`--dry-run\` | Show the items and their size. Delete nothing. |
+| \`--yes\` | Do not ask for confirmation. |
+
+1. Save the script below as \`uninstall-colibri.sh\` in your home folder.
+2. Make the script executable:
+   \`\`\`bash
+   chmod +x ~/uninstall-colibri.sh
+   \`\`\`
+3. Show what the script deletes:
+   \`\`\`bash
+   ~/uninstall-colibri.sh --dry-run
+   \`\`\`
+   **Result:** The script shows a list of items and their size. It does not change anything.
+4. Run the script. Add \`--cline\` to remove Cline too:
+   \`\`\`bash
+   ~/uninstall-colibri.sh --cline
+   \`\`\`
+5. Type \`yes\` and push **Return**.
+
+**Result:** The last line is \`colibri is removed.\` Run \`df -h ~\` again: approximately 20 GB more is free.
+
+> **WARNING:** The script deletes the models. To use colibri again, you must download 19.4 GB again.
+
+- If a line shows \`Failed (try again with sudo)\`, the item is in a system folder. Run the script again with \`sudo\`.
+- colibri also writes chat logs with random names to \`$TMPDIR\`. The script cannot find them. macOS deletes them after some days.
+
+\`\`\`bash
+#!/usr/bin/env bash
+# Removes colibri, its models, and its data from a Mac.
+# Usage: ./uninstall-colibri.sh [--repo PATH] [--cline] [--brew] [--dry-run] [--yes]
+
+REPO="$HOME/colibri"
+REPO_SET=0
+REMOVE_CLINE=0
+REMOVE_BREW=0
+DRY_RUN=0
+ASSUME_YES=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="$2"; REPO_SET=1; shift 2 ;;
+    --cline) REMOVE_CLINE=1; shift ;;
+    --brew) REMOVE_BREW=1; shift ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --yes) ASSUME_YES=1; shift ;;
+    -h|--help) sed -n '2,3p' "$0"; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+SETUP_HOME="\${COLI_SETUP_HOME:-$HOME/Library/Application Support/colibri}"
+MODELS_ROOT="$HOME/colibri-models"
+TMP="\${TMPDIR:-/tmp}"
+TMP="\${TMP%/}"
+TARGETS=()
+
+add() { [ -e "$1" ] || [ -L "$1" ] && TARGETS+=("$1"); }
+
+# Refuse paths that would delete the home folder or a system folder.
+safe() {
+  case "$1" in
+    ""|"/"|"$HOME"|"$HOME/"|"/usr"|"/usr/local"|"/opt"|"/Users") return 1 ;;
+  esac
+  return 0
+}
+
+# 1. Find what to remove.
+model_dir=""
+if [ -f "$SETUP_HOME/setup.json" ] && command -v python3 >/dev/null; then
+  model_dir=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("model_dir",""))' \\
+    "$SETUP_HOME/setup.json" 2>/dev/null)
+  model_dir="\${model_dir/#\\~/$HOME}"
+  # The launcher is <colibri folder>/c/coli. Use it if --repo is not given.
+  launcher=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("launcher",""))' \\
+    "$SETUP_HOME/setup.json" 2>/dev/null)
+  if [ "$REPO_SET" = 0 ] && [ -n "$launcher" ]; then
+    REPO="\${launcher%/c/coli}"
+  fi
+fi
+
+add "$REPO"
+add "$MODELS_ROOT"
+case "$model_dir" in
+  ""|"$MODELS_ROOT"/*) ;;
+  *) add "$model_dir" ;;
+esac
+add "$SETUP_HOME"
+add "$HOME/.cache/colibri"
+add "$TMP/colibri-tui-server.log"
+for f in "$TMP"/coli-serve-*.pid "$TMP"/coli-serve-*.stop "$TMP"/coli-v4-prompt-* "$TMP"/coli-doc-*; do
+  add "$f"
+done
+for f in /usr/local/bin/coli /usr/local/libexec/colibri "$HOME/.local/bin/coli" "$HOME/.local/libexec/colibri"; do
+  add "$f"
+done
+if [ "$REMOVE_CLINE" = 1 ]; then
+  add "$HOME/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev"
+fi
+
+# 2. Show the plan.
+echo "colibri uninstall"
+echo
+if [ \${#TARGETS[@]} -eq 0 ]; then
+  echo "No colibri files found."
+else
+  echo "These items will be deleted:"
+  for t in "\${TARGETS[@]}"; do
+    size=$(du -sh "$t" 2>/dev/null | cut -f1)
+    printf '  %-6s %s\\n' "\${size:-?}" "$t"
+  done
+fi
+[ "$REMOVE_CLINE" = 1 ] && echo "  VS Code extension: Cline (saoudrizwan.claude-dev)"
+[ "$REMOVE_BREW" = 1 ] && echo "  Homebrew package: libomp (only if no other package needs it)"
+echo
+echo "Kept: Homebrew, git, Python, the Apple developer tools, and VS Code."
+echo
+
+if [ "$DRY_RUN" = 1 ]; then
+  echo "Dry run: nothing was changed."
+  exit 0
+fi
+
+if [ "$ASSUME_YES" != 1 ]; then
+  printf 'Type yes to continue: '
+  read -r answer
+  [ "$answer" = "yes" ] || { echo "Stopped. Nothing was changed."; exit 1; }
+fi
+
+# 3. Stop the server.
+if [ -x "$REPO/c/coli" ]; then
+  (cd "$REPO" && c/coli stop >/dev/null 2>&1)
+fi
+for port in 8000 8790; do
+  for pid in $(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null); do
+    if ps -p "$pid" -o command= | grep -qi 'coli'; then
+      echo "Stopping colibri process $pid on port $port"
+      kill "$pid" 2>/dev/null
+    fi
+  done
+done
+pkill -f 'colibri/c/coli' 2>/dev/null
+sleep 1
+
+# 4. Delete the files.
+failed=0
+for t in "\${TARGETS[@]}"; do
+  if ! safe "$t"; then
+    echo "Skipped (unsafe path): $t"
+    failed=1
+    continue
+  fi
+  if rm -rf "$t" 2>/dev/null; then
+    echo "Deleted: $t"
+  else
+    echo "Failed (try again with sudo): $t"
+    failed=1
+  fi
+done
+
+# 5. Optional: the Cline extension.
+if [ "$REMOVE_CLINE" = 1 ]; then
+  if command -v code >/dev/null; then
+    code --uninstall-extension saoudrizwan.claude-dev && echo "Removed: Cline extension"
+  else
+    echo "The code command is not on PATH. Remove Cline in VS Code > Extensions."
+    failed=1
+  fi
+fi
+
+# 6. Optional: libomp.
+if [ "$REMOVE_BREW" = 1 ] && command -v brew >/dev/null; then
+  if [ -n "$(brew uses --installed libomp)" ]; then
+    echo "Kept libomp: other Homebrew packages need it."
+  elif brew list libomp >/dev/null 2>&1; then
+    brew uninstall libomp
+  fi
+fi
+
+echo
+if [ "$failed" = 1 ]; then
+  echo "colibri uninstall finished with problems. Read the lines above."
+  exit 1
+fi
+echo "colibri is removed."
+\`\`\`
 
 ## Troubleshooting
 
