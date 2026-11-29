@@ -154,7 +154,7 @@ async function download(id: number, urls: readonly string[], signal: AbortSignal
   const totals = urls.map(() => 0);
   const blobs: Blob[] = [];
   // downloadModel() always checks the size with a HEAD request, which fails offline, so use a valid cached copy first.
-  const cached = await manager.getModels();
+  const cached = (await cachedModels()) ?? [];
   for (const [index, url] of urls.entries()) {
     const model = cached.find((entry) => entry.url === url) ?? (await manager.downloadModel(url, {
       signal,
@@ -167,6 +167,24 @@ async function download(id: number, urls: readonly string[], signal: AbortSignal
     blobs.push(...(await model.open()));
   }
   return blobs;
+}
+
+type CachedFile = Awaited<ReturnType<typeof manager.getModels>>[number];
+
+const STORAGE_RETRY_MS = 500;
+
+// Safari's file storage (OPFS) sometimes fails with "UnknownError: ... unknown transient reason", and always
+// fails in Private Browsing. Try again one time, then report the storage as not available (null).
+async function cachedModels(): Promise<CachedFile[] | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await manager.getModels();
+    } catch (error) {
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, STORAGE_RETRY_MS));
+      else console.warn('Model storage is not available', error);
+    }
+  }
+  return null;
 }
 
 async function removeCached(urls: readonly string[]): Promise<void> {
@@ -261,8 +279,8 @@ function loaded(id: number): void {
 async function run(id: number, task: Exclude<ChatTask, { kind: 'stop' }>, signal: AbortSignal): Promise<void> {
   switch (task.kind) {
     case 'list': {
-      const models = await manager.getModels();
-      return post({ id, type: 'cached', models: models.map((model) => ({ url: model.url, bytes: model.size })) });
+      const models = await cachedModels();
+      return post({ id, type: 'cached', models: (models ?? []).map((model) => ({ url: model.url, bytes: model.size })), available: models !== null });
     }
     case 'remove':
       await removeCached(task.urls);

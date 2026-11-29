@@ -34,7 +34,8 @@ export interface ChatRequest {
 
 export type ChatReply =
   | { readonly id: number; readonly type: 'progress'; readonly loaded: number; readonly total: number }
-  | { readonly id: number; readonly type: 'cached'; readonly models: readonly CachedModel[] }
+  // available is false when the browser could not open its model storage (Safari Private Browsing, a full disk).
+  | { readonly id: number; readonly type: 'cached'; readonly models: readonly CachedModel[]; readonly available: boolean }
   | { readonly id: number; readonly type: 'loaded'; readonly vision: boolean }
   | { readonly id: number; readonly type: 'token'; readonly text: string }
   | { readonly id: number; readonly type: 'ok' }

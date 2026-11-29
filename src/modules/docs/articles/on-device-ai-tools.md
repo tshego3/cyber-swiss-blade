@@ -26,10 +26,12 @@ Each model runs in a Web Worker, so the page stays responsive while a model load
 
 ## Chat
 
-Open [Chat](app:chat). The page has your chats on the left (under **Chats** on a phone) and the chat on the right. The bar above the chat has these controls:
+Open [Chat](app:chat). The chat uses the full width of the page. The bar above the chat has these controls:
 
 | Control | What it does |
 | --- | --- |
+| History icon | Opens the list of your chats. Select a chat to continue it. |
+| New chat icon | Starts a new chat. |
 | Model button | Shows the current model, or **Choose a model**. Select it to choose a model or set up an online API. |
 | Prompts icon | Opens your saved prompts. |
 | Settings icon | Opens the chat settings. |
@@ -72,7 +74,7 @@ To stop a download, select **Cancel**. An unfinished download starts again from 
 5. If the model is not in the list, choose **Other (type a name)** and type the model name.
 6. Select **Save**.
 
-The app does not choose a model for you. Chat starts only after you choose one.
+The app does not choose a model for you. Chat starts only after you choose one. The service starts on OpenRouter. Choose another service on purpose.
 
 The list shows free services first.
 
@@ -89,7 +91,7 @@ The list shows free services first.
 
 If a service says that you have no credit, add credit, or choose another model or service. OpenRouter and Hugging Face mark their free models with **Free**. Prexzy needs no key, but read the warning below first.
 
-> **WARNING:** Prexzy is a free third-party service. Chat puts your messages in the web address, and the service may log them. Do not send personal or confidential data. Prexzy cannot read images or video, and long chats are cut to the most recent part.
+> **WARNING:** Prexzy is a free third-party service. Chat puts your messages in the web address, and the service may log them. Do not send personal or confidential data. Prexzy cannot read images or video. Long chats are cut to the most recent part, and the cut is shorter for Chinese, Japanese, and other non-Latin text.
 
 > **NOTE:** Pollinations is not available. It accepts requests from a browser only after a bot check, which an app cannot complete.
 
@@ -145,9 +147,9 @@ The context window of a model on this device is 4096 tokens, or less if the mode
 
 ### Manage chats
 
-- Chats save as you go and sync to your other devices. Select a chat in the list to continue it. Chat shows only your own chats.
+- Chats save as you go and sync to your other devices. To continue a chat, select the history icon, then select the chat. Chat shows only your own chats.
 - A saved message keeps at most 100,000 characters. The model still gets the full text when you send it.
-- To start again, select **New chat**.
+- To start again, select the new chat icon (**+**).
 - To save a chat as a Markdown file, select the download icon. The file does not include the reasoning.
 - To remove a chat from all your devices, select the delete icon, then **Delete**.
 
@@ -259,12 +261,13 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 | --- | --- | --- |
 | "Unable to load the model." | The network failed during the first download. | Check the connection and try again. |
 | "This browser could not store the model." | The browser blocks storage, often in private browsing. | Use a normal window. |
+| "This browser cannot open its model storage now" shows above the models. | Safari cannot open its file storage in Private Browsing, or when the disk is almost full. Downloaded models do not show, and a download may fail. | Use a normal window, or free disk space and reload the page. Online APIs still work. |
 | "Not enough memory on this device for this model." | The model is too large for the device. | Use a smaller chat model, or close other tabs. |
 | "This is not a GGUF file." | The file is not a GGUF model, or it is damaged. | Use a `.gguf` file, and download it again if necessary. |
 | "This model cannot read images or video." | The model has no vision projector. | Choose a model that reads images, or remove those files. |
 | "The online API rejected the API key." | The key is wrong or has expired. | Select the model button, check the key, then select **Save**. |
 | "The online API did not answer, or refused the request without saying why." | The address is wrong, the key has the wrong permissions, or a server on this device does not allow this site. Hugging Face rejects a read token this way. | Check the address and the key. For Hugging Face, make a fine-grained token with **Make calls to Inference Providers**. For Ollama or LM Studio, allow this site as an origin. |
-| "The account for this online API has no credit left." | The free or paid credit is used up. | Add credit, or choose another service. |
+| "This account has no credit for this model." | The free or paid credit is used up. | Add credit, or choose another model or service. On OpenRouter and Hugging Face, choose a model marked **Free**. |
 | "Sign in to the sync server to use this service." | NVIDIA NIM and Ollama Cloud go through the sync server. | Sign in, and make sure that the server address is set. |
 | "Your session with the sync server has ended. Sign in again." | NVIDIA NIM and Ollama Cloud need a valid sign-in, and the session ended. | Sign in again. Your API key is fine. |
 | "This chat is too large to send." | The chat, with its documents and images, is larger than the sync server accepts (8 MB). | Start a new chat, or send fewer or smaller attachments. |

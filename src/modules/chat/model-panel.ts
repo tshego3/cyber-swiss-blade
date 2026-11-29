@@ -49,6 +49,7 @@ export interface ModelPanel {
 
 interface ListState {
   readonly cached: readonly CachedModel[];
+  readonly storageAvailable: boolean;
   readonly isLoading: boolean;
   readonly errorMessage: string | null;
 }
@@ -91,7 +92,7 @@ function link(text: string, href: string): HTMLAnchorElement {
 
 export function modelPanel(options: ModelPanelOptions): ModelPanel {
   const { client } = options;
-  let list: ListState = { cached: [], isLoading: true, errorMessage: null };
+  let list: ListState = { cached: [], storageAvailable: true, isLoading: true, errorMessage: null };
   let busy = false;
   let loaded: LoadedModel | null = null;
 
@@ -156,6 +157,7 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
     });
     const others = cachedEntries(list.cached, CHAT_CATALOG);
     replaceChildren(catalogRegion, [
+      !list.storageAvailable && el('p', { class: 'tool-status', attrs: { 'data-tone': 'error' }, text: 'This browser cannot open its model storage now, so downloaded models do not show and a download may fail. In Safari this happens in Private Browsing or when the disk is almost full. Online APIs still work.' }),
       el('h3', { class: 'section-title', text: 'Models' }),
       table(catalogRows),
       others.length > 0 && el('h3', { class: 'section-title', text: 'Other downloaded models' }),
@@ -171,7 +173,8 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
   const refresh = async (): Promise<void> => {
     setList({ isLoading: true, errorMessage: null });
     try {
-      setList({ cached: await client.listCached(), isLoading: false });
+      const result = await client.listCached();
+      setList({ cached: result.models, storageAvailable: result.available, isLoading: false });
     } catch (error) {
       setList({ isLoading: false, errorMessage: chatErrorMessage(error) });
     }

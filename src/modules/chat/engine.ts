@@ -3,6 +3,12 @@ import type { RemoteTurn } from './remote';
 
 export type ChatOutcome = 'done' | 'stopped';
 
+export interface CachedList {
+  readonly models: readonly CachedModel[];
+  // False when the browser could not open its model storage.
+  readonly available: boolean;
+}
+
 export interface ChatError {
   readonly type: 'chat';
   readonly message: string;
@@ -11,7 +17,7 @@ export interface ChatError {
 export type LoadOutcome = { readonly kind: 'loaded'; readonly vision: boolean } | { readonly kind: 'stopped' };
 
 export interface ChatClient {
-  readonly listCached: () => Promise<readonly CachedModel[]>;
+  readonly listCached: () => Promise<CachedList>;
   readonly remove: (urls: readonly string[]) => Promise<void>;
   readonly loadUrls: (urls: readonly string[], nCtx: number, onProgress: (loaded: number, total: number) => void) => Promise<LoadOutcome>;
   readonly loadFiles: (files: readonly File[], nCtx: number) => Promise<LoadOutcome>;
@@ -110,7 +116,7 @@ export function createChatClient(): ChatClient {
     listCached: async () => {
       const reply = await send({ kind: 'list' });
       if (reply.type !== 'cached') throw UNEXPECTED;
-      return reply.models;
+      return { models: reply.models, available: reply.available };
     },
     remove: async (urls) => {
       await send({ kind: 'remove', urls });

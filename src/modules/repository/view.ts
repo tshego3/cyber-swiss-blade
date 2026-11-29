@@ -40,7 +40,6 @@ import {
 } from './data';
 import { IMPORT_COLLECTION, REPOSITORY_COLLECTIONS, REPOSITORY_KINDS, type RepositoryKind, type TextRecord } from './types';
 
-const DEFAULT_SERVER = 'https://repository-manager-server.netlify.app';
 
 interface ListState {
   readonly records: readonly Entity<TextRecord>[];
@@ -253,7 +252,7 @@ function rawValue(form: HTMLFormElement, name: string): string {
 function openImport(userId: string, hooks: ImportHooks): void {
   const address = el('input', {
     class: 'input',
-    attrs: { name: 'address', type: 'url', required: true, autocomplete: 'url', spellcheck: 'false', placeholder: DEFAULT_SERVER, value: DEFAULT_SERVER },
+    attrs: { name: 'address', type: 'url', required: true, autocomplete: 'url', spellcheck: 'false', placeholder: 'https://your-server.example' },
   });
   const status = el('p', { class: 'tool-status', attrs: { role: 'status' } });
   const setStatus = (tone: 'muted' | 'ok' | 'error', text: string): void => {

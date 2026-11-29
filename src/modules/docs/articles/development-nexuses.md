@@ -164,9 +164,6 @@ Meter display codes:
 | EOI New Quotation (WASM) | [eoi-web-app.netlify.app new quotation](https://eoi-web-app.netlify.app/portal/documents/newquotation/1) | |
 | EOI New Quotation (WASM), localhost | [localhost:7132 new quotation](https://localhost:7132/portal/documents/newquotation/1) | Local development address. |
 | Repository Manager | [OneDrive workbook](https://1drv.ms/x/s!AhZQXd4hLlaXtGwD-ak6PGykwLVV?e=Y7S1gd) | |
-| Notes Repository | [api/notes](https://repository-manager-server.netlify.app/api/notes/) | |
-| Nexuses Repository | [api/nexuses](https://repository-manager-server.netlify.app/api/nexuses/) | |
-| Vibrations Repository | [api/vibrations](https://repository-manager-server.netlify.app/api/vibrations/) | |
 | Repository Manager Client | [repositorymanagerclient.netlify.app](https://repositorymanagerclient.netlify.app) | |
 
 > **NOTE:** Dated (checked November 2026): 000webhost closed its free hosting in 2024, so the `eoirssreader.000webhostapp.com` RSS Reader address no longer works. Use the RSS Reader (WASM) address.
