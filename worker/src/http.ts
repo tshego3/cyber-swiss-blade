@@ -23,11 +23,11 @@ export function json(body: JsonValue | object, status: number, headers: Readonly
   });
 }
 
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   const length = Number(request.headers.get('Content-Length') ?? 0);
-  if (length > MAX_BODY_BYTES) throw httpError(413, 'Request body is too large.');
+  if (length > maxBytes) throw httpError(413, 'Request body is too large.');
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw httpError(413, 'Request body is too large.');
+  if (text.length > maxBytes) throw httpError(413, 'Request body is too large.');
   try {
     return JSON.parse(text);
   } catch {

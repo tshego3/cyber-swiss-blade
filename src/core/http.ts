@@ -1,4 +1,5 @@
 // HTTP for third-party APIs (not the sync server, which uses api.ts). Safe to use in workers: no DOM.
+import { UPSTREAM_STATUS_HEADER } from '../../shared/relay';
 
 export type HttpErrorType = 'network' | 'timeout' | 'http' | 'invalid-response' | 'aborted';
 
@@ -6,6 +7,8 @@ export interface HttpError {
   readonly type: HttpErrorType;
   readonly message: string;
   readonly status?: number;
+  // Set when a relay passed on a provider's failure (the X-Upstream-Status header).
+  readonly upstreamStatus?: number;
 }
 
 export interface RequestOptions {
@@ -34,8 +37,14 @@ const MESSAGES: Readonly<Record<HttpErrorType, string>> = {
   aborted: 'Stopped.',
 };
 
-export function httpError(type: HttpErrorType, status?: number): HttpError {
-  return status === undefined ? { type, message: MESSAGES[type] } : { type, message: MESSAGES[type], status };
+export function httpError(type: HttpErrorType, status?: number, upstreamStatus?: number): HttpError {
+  const base = status === undefined ? { type, message: MESSAGES[type] } : { type, message: MESSAGES[type], status };
+  return upstreamStatus === undefined ? base : { ...base, upstreamStatus };
+}
+
+function statusError(response: Response): HttpError {
+  const upstream = Number(response.headers.get(UPSTREAM_STATUS_HEADER));
+  return httpError('http', response.status, Number.isInteger(upstream) && upstream > 0 ? upstream : undefined);
 }
 
 export function isHttpError(value: unknown): value is HttpError {
@@ -90,12 +99,31 @@ export async function getJson(url: string, options: RequestOptions = {}): Promis
   const guard = deadline(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal);
   try {
     const response = await fetch(url, { headers: { Accept: 'application/json', ...options.headers }, signal: guard.signal });
-    if (!response.ok) throw httpError('http', response.status);
+    if (!response.ok) throw statusError(response);
     try {
       const json: unknown = await response.json();
       return json;
     } catch (error) {
       // A timeout or a stop while the body downloads is reported as such, not as a bad response.
+      if (guard.signal.aborted) throw error;
+      throw httpError('invalid-response', response.status);
+    }
+  } catch (error) {
+    throw failure(error, guard, options.signal);
+  } finally {
+    guard.dispose();
+  }
+}
+
+export async function postJson(url: string, body: unknown, options: RequestOptions = {}): Promise<unknown> {
+  const guard = deadline(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal);
+  try {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...options.headers }, body: JSON.stringify(body), signal: guard.signal });
+    if (!response.ok) throw statusError(response);
+    try {
+      const json: unknown = await response.json();
+      return json;
+    } catch (error) {
       if (guard.signal.aborted) throw error;
       throw httpError('invalid-response', response.status);
     }
@@ -139,7 +167,7 @@ export async function postEventStream(url: string, options: EventStreamOptions):
       body: options.body,
       signal: guard.signal,
     });
-    if (!response.ok) throw httpError('http', response.status);
+    if (!response.ok) throw statusError(response);
     const idle = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
     guard.restart(idle);
     if (!response.body || !(response.headers.get('content-type') ?? '').includes('text/event-stream')) {

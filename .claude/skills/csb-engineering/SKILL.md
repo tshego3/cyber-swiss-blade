@@ -15,7 +15,7 @@ These rules are mandatory for all feature work, bug fixes, and refactors.
 
 ## Non-Negotiable Architecture Rules
 
-1. No app server beyond `worker/`. The Worker exposes `GET /status`, `POST /sync`, the `/auth/*` endpoints, and the `/admin/*` endpoints for users, roles, and permissions. New features use the generic sync protocol; do not add per-module endpoints.
+1. No app server beyond `worker/`. The Worker exposes `GET /status`, `POST /sync`, the `/auth/*` endpoints, the `/admin/*` endpoints for users, roles, and permissions, and `POST /relay/chat` and `/relay/models`. New features use the generic sync protocol; do not add per-module endpoints. Approved exception (2026-11-29): `POST /relay/chat` and `POST /relay/models` (`worker/src/relay.ts`, `shared/relay.ts`) pass Chat requests and model lists to the fixed `RELAY_TARGETS` and `RELAY_MODEL_TARGETS` (NVIDIA NIM, Ollama Cloud), which do not answer browser requests. It needs a session with Chat Edit, takes the user's key in the body, stores nothing, and returns only the status code on a provider failure. Do not add targets for APIs that accept browser requests.
 2. The browser never talks to MongoDB and never sees database credentials. `MONGODB_URI` and `API_TOKEN` (the setup key and session signing secret) live only in Cloudflare secrets (`wrangler secret put`). `worker/.dev.vars` is git-ignored.
 3. Local-first: every write goes to IndexedDB through `src/core/repository.ts`. The network is only for sync.
 4. Code shared by app and Worker lives in `shared/` and must not touch the DOM or Worker-only APIs.

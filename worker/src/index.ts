@@ -5,6 +5,8 @@ import { authenticate, handleLogin, handlePassword, handleProfile, handleSetup, 
 import { httpError, isHttpError, json, readJson, readObject } from './http';
 import { parseMongoUri, withDatabase, type Connector, type MongoDatabase } from './mongo/client';
 import { handleSync, parseSyncRequest, type ValidationError } from './sync';
+import { RELAY_MAX_BODY_BYTES, RELAY_MODELS_PATH, RELAY_PATH, UPSTREAM_STATUS_HEADER, parseRelayModelsRequest, parseRelayRequest } from '../../shared/relay';
+import { relayChat, relayModels } from './relay';
 
 export interface Env {
   readonly MONGODB_URI: string;
@@ -26,6 +28,7 @@ export default {
     if (origin && !cors) return json({ error: 'Origin not allowed.' }, 403, {});
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors ?? {} });
     try {
+      if (request.method === 'POST' && (pathOf(request) === RELAY_PATH || pathOf(request) === RELAY_MODELS_PATH)) return withHeaders(await relay(request, env), cors ?? {});
       return json(await route(request, env), 200, cors ?? {});
     } catch (error) {
       if (isHttpError(error)) return json({ error: error.message }, error.status, cors ?? {});
@@ -36,12 +39,43 @@ export default {
   },
 };
 
-async function route(request: Request, env: Env): Promise<object> {
+function pathOf(request: Request): string {
+  return new URL(request.url).pathname.split('/').filter(Boolean).join('/');
+}
+
+function authEnv(env: Env): AuthEnv {
   if (!env.API_TOKEN || env.API_TOKEN.length < MIN_SECRET_LENGTH) throw httpError(500, 'The server is not configured.');
-  const auth: AuthEnv = { secret: env.API_TOKEN, sessionSecret: env.SESSION_SECRET && env.SESSION_SECRET.length >= MIN_SECRET_LENGTH ? env.SESSION_SECRET : env.API_TOKEN, now: Date.now };
+  return { secret: env.API_TOKEN, sessionSecret: env.SESSION_SECRET && env.SESSION_SECRET.length >= MIN_SECRET_LENGTH ? env.SESSION_SECRET : env.API_TOKEN, now: Date.now };
+}
+
+function withHeaders(response: Response, headers: Readonly<Record<string, string>>): Response {
+  const merged = new Headers(response.headers);
+  for (const [name, value] of Object.entries(headers)) merged.set(name, value);
+  return new Response(response.body, { status: response.status, headers: merged });
+}
+
+async function route(request: Request, env: Env): Promise<object> {
+  const auth = authEnv(env);
   const databaseName = env.MONGODB_DB || 'cyber_swiss_blade';
   const segments = new URL(request.url).pathname.split('/').filter(Boolean);
   return withDatabase(parseMongoUri(env.MONGODB_URI), databaseName, connector, (database) => dispatch(database, request, segments, auth));
+}
+
+// Chat relay for providers without browser (CORS) support. The database is used only to check the session,
+// and its connection closes before the reply streams.
+async function relay(request: Request, env: Env): Promise<Response> {
+  const auth = authEnv(env);
+  const context = await withDatabase(parseMongoUri(env.MONGODB_URI), env.MONGODB_DB || 'cyber_swiss_blade', connector, (database) => authenticate(database, request, auth));
+  if (!context.isAdmin && context.grants.chat?.edit !== true) throw httpError(403, 'You do not have permission to do this.');
+  const body = await readJson(request, RELAY_MAX_BODY_BYTES);
+  if (pathOf(request) === RELAY_MODELS_PATH) {
+    const models = parseRelayModelsRequest(body);
+    if (!models) throw httpError(400, 'The relay request is not valid.');
+    return relayModels(models);
+  }
+  const parsed = parseRelayRequest(body);
+  if (!parsed) throw httpError(400, 'The relay request is not valid.');
+  return relayChat(parsed);
 }
 
 async function dispatch(database: MongoDatabase, request: Request, segments: readonly string[], auth: AuthEnv): Promise<object> {
@@ -73,6 +107,7 @@ function corsHeaders(origin: string | null, allowed: string): Record<string, str
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Expose-Headers': UPSTREAM_STATUS_HEADER,
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };

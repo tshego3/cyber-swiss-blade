@@ -47,6 +47,11 @@ describe('postEventStream', () => {
     await expect(postEventStream('https://example.test/v1', { body: '{}', onEvent: () => { throw stop; } })).rejects.toBe(stop);
   });
 
+  it('reports a provider status passed on by a relay', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 502, headers: { 'X-Upstream-Status': '401' } })));
+    await expect(postEventStream('https://example.test/relay', { body: '{}', onEvent: () => undefined })).rejects.toMatchObject({ type: 'http', status: 502, upstreamStatus: 401 });
+  });
+
   it('reports an HTTP status as a typed error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })));
     await expect(postEventStream('https://example.test/v1', { body: '{}', onEvent: () => undefined })).rejects.toMatchObject({ type: 'http', status: 401 });

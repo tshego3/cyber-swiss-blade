@@ -611,6 +611,11 @@ select.input {
   box-shadow: var(--shadow-lg);
 }
 
+.dialog-wide {
+  width: min(760px, calc(100vw - 32px));
+  overflow-y: auto;
+}
+
 .dialog[open] {
   animation: dialog-in 180ms var(--ease);
 }

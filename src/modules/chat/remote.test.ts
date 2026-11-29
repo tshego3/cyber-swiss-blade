@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endpointProblem, parseRemoteEvent, remoteRequestBody } from './remote';
+import { endpointProblem, modelsUrl, parseModelList, parseRemoteEvent, remoteRequestBody } from './remote';
 
 describe('online API helpers', () => {
   it('allows https anywhere and http only on this device', () => {
@@ -29,6 +29,17 @@ describe('online API helpers', () => {
     expect(parseRemoteEvent('[DONE]').done).toBe(true);
     expect(parseRemoteEvent('{"error":{"message":"bad key"}}').failed).toBe(true);
     expect(parseRemoteEvent('not json')).toEqual({ content: '', reasoning: '', done: false, failed: false });
+  });
+
+  it('finds the model list next to the chat endpoint', () => {
+    expect(modelsUrl('https://openrouter.ai/api/v1/chat/completions')).toBe('https://openrouter.ai/api/v1/models');
+    expect(modelsUrl('http://localhost:11434/v1/chat/completions/')).toBe('http://localhost:11434/v1/models');
+    expect(modelsUrl('https://text.example/openai')).toBeNull();
+  });
+
+  it('reads model IDs sorted and without duplicates', () => {
+    expect(parseModelList({ data: [{ id: 'b' }, { id: 'a' }, { id: 'b' }, { name: 'no id' }, 'junk'] })).toEqual(['a', 'b']);
+    expect(parseModelList({ error: 'nope' })).toEqual([]);
   });
 
   it('reads a whole answer from a server that does not stream', () => {

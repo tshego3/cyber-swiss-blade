@@ -9,13 +9,15 @@ import compatWorkerUrl from '@wllama/wllama-compat/wasm/wllama.js?url';
 import { isHttpError, postEventStream, type HttpError } from '../../core/http';
 import { resolveGpuLayers } from './catalog';
 import type { ChatBackend, ChatErrorType, ChatReply, ChatRequest, ChatTask } from './protocol';
-import { parseRemoteEvent, remoteRequestBody, type RemoteTurn } from './remote';
+import { parseRemoteEvent, remotePayload, type RemoteTurn } from './remote';
 
 declare const self: DedicatedWorkerGlobalScope;
 
 // The worker lives as long as the chat view and holds at most one model and one running task.
 let wllama: Wllama | null = null;
 let controller: AbortController | null = null;
+// Whether the running chat goes through the sync Worker's relay, for error classification.
+let relayed = false;
 const manager = new ModelManager({ parallelDownloads: 3, allowOffline: true, logger: LoggerWithoutDebug });
 
 function post(reply: ChatReply): void {
@@ -33,11 +35,18 @@ const REMOTE_FAILED = { failure: 'remote-failed' };
 const REMOTE_TIMEOUT_MS = 60_000;
 const MEMORY_PATTERN = /out of memory|\boom\b|cannot enlarge memory|could not allocate|failed to allocate/i;
 
+// A relay passes on a provider failure with its status in upstreamStatus. A 401 or 403 without it comes
+// from the sync Worker itself, so it is about the app session, not the provider key.
 function remoteError(error: HttpError): ChatErrorType | 'aborted' {
   if (error.type === 'aborted') return 'aborted';
-  if (error.status === 401) return 'remote-auth';
-  if (error.status === 403) return 'remote-refused';
-  if (error.status === 429) return 'remote-limit';
+  const status = error.upstreamStatus ?? error.status;
+  if (error.upstreamStatus === undefined && error.status === 401 && relayed) return 'session';
+  if (error.upstreamStatus === undefined && error.status === 403 && relayed) return 'relay-access';
+  if (status === 413) return 'remote-too-large';
+  if (status === 401) return 'remote-auth';
+  if (status === 402) return 'remote-credits';
+  if (status === 403) return 'remote-refused';
+  if (status === 429) return 'remote-limit';
   return error.type === 'network' || error.type === 'timeout' ? 'remote-network' : 'remote-failed';
 }
 
@@ -204,10 +213,18 @@ async function generateLocal(task: Extract<ChatTask, { kind: 'chat' }>, signal: 
   });
 }
 
+function remoteHeaders(backend: Extract<ChatBackend, { kind: 'remote' }>): Record<string, string> {
+  if (backend.relay) return { Authorization: `Bearer ${backend.relay.sessionToken}` };
+  return backend.apiKey ? { Authorization: `Bearer ${backend.apiKey}` } : {};
+}
+
 async function generateRemote(task: Extract<ChatTask, { kind: 'chat' }>, backend: Extract<ChatBackend, { kind: 'remote' }>, signal: AbortSignal, write: (thought: string, text: string) => void): Promise<void> {
-  await postEventStream(backend.url, {
-    body: remoteRequestBody(backend.model, task.turns, task.temperature, task.maxTokens),
-    headers: backend.apiKey ? { Authorization: `Bearer ${backend.apiKey}` } : {},
+  const payload = remotePayload(backend.model, task.turns, task.temperature, task.maxTokens);
+  const { relay } = backend;
+  // A relayed request carries the session for the sync Worker and the provider key in the body.
+  await postEventStream(relay ? relay.url : backend.url, {
+    body: JSON.stringify(relay ? { provider: relay.provider, apiKey: backend.apiKey, payload } : payload),
+    headers: remoteHeaders(backend),
     signal,
     timeoutMs: REMOTE_TIMEOUT_MS,
     onEvent: (data) => {
@@ -219,6 +236,7 @@ async function generateRemote(task: Extract<ChatTask, { kind: 'chat' }>, backend
 }
 
 async function generate(id: number, task: Extract<ChatTask, { kind: 'chat' }>, signal: AbortSignal): Promise<void> {
+  relayed = task.backend.kind === 'remote' && task.backend.relay !== null;
   const write = thinkTagger((text) => post({ id, type: 'token', text }));
   if (task.backend.kind === 'remote') return generateRemote(task, task.backend, signal, write);
   return generateLocal(task, signal, write);

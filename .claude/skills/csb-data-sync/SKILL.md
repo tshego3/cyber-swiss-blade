@@ -45,7 +45,7 @@ description: Data layer, sync protocol, accounts and permissions, Cloudflare Wor
 6. Setup: `POST /auth/setup` needs the setup key (`API_TOKEN`) and works only while `auth_meta/setup` does not exist.
 7. Lockout: 5 wrong passwords lock the account for 15 minutes (429). Unknown users and wrong passwords return the same message.
 8. Owner scope: in owner-scoped collections the Worker sets `ownerId` from the session, matches it in every write, and filters pulls by it. Administrators pull all owners but write only as themselves, so other owners' records are read-only.
-9. Endpoints: `GET /status` (public), `POST /auth/setup`, `POST /auth/login`, `GET /auth/me`, `POST /auth/password`, `PUT /auth/profile`, `POST /sync`, and `/admin/users|roles|permissions`. Add a module through `MODULE_ACCESS`, not a new endpoint.
+9. Endpoints: `GET /status` (public), `POST /auth/setup`, `POST /auth/login`, `GET /auth/me`, `POST /auth/password`, `PUT /auth/profile`, `POST /sync`, `/admin/users|roles|permissions`, and `POST /relay/chat` and `POST /relay/models` (the approved Chat relay, see `csb-engineering`). Add a module through `MODULE_ACCESS`, not a new endpoint.
 
 ## Worker (`worker/`)
 

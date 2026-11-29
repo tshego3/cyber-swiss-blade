@@ -26,7 +26,8 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   ...DEFAULT_GENERATION,
   backend: 'local',
   remoteUrl: DEFAULT_PRESET?.url ?? '',
-  remoteModel: DEFAULT_PRESET?.model ?? '',
+  // No default model: the user picks one from the service's list.
+  remoteModel: '',
 };
 
 export function settingsId(userId: string): string {

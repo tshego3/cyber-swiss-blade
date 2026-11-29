@@ -48,6 +48,8 @@ Data on the device              Keeps the database password
 3. The Worker sends back the changes from your other devices.
 4. Sync starts when the app opens, 2 seconds after a change, when the device goes online, and every 5 minutes.
 
+The Worker has one more job: it relays Chat requests to NVIDIA NIM and Ollama Cloud, which do not accept requests from a browser. It accepts only signed-in users with Chat access, sends to those two fixed addresses only, and stores neither the user's key nor the messages.
+
 **Sync rules:**
 - If two devices change the same record, the newest change wins.
 - A deleted record stays as a marker (`deleted: true`). The marker deletes the record on the other devices.

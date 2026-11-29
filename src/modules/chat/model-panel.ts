@@ -15,7 +15,11 @@ import {
 import { readHeader, type ChatClient, type LoadOutcome } from './engine';
 import { huggingFaceSearch } from './hf-search';
 import type { CachedModel } from './protocol';
-import { REMOTE_PRESETS, endpointProblem } from './remote';
+import { RELAY_MODELS_PATH } from '../../../shared/relay';
+import { loadApiConfig } from '../../core/api';
+import { getJson, isHttpError, postJson } from '../../core/http';
+import { getSession } from '../../core/session';
+import { REMOTE_PRESETS, endpointProblem, modelsUrl, parseModelList, presetFor } from './remote';
 import type { Backend, ChatSettings } from './types';
 import { chatErrorMessage, setStatus, statusLine } from './status';
 
@@ -33,10 +37,14 @@ export interface ModelPanelOptions {
   readonly saveApiKey: (key: string) => Promise<void>;
   readonly onLoaded: (model: LoadedModel) => void;
   readonly onBusy: (busy: boolean) => void;
+  // Mirrors download and load progress, so the page can show it while the dialog is closed.
+  readonly onProgress: (text: string) => void;
 }
 
 export interface ModelPanel {
   readonly element: HTMLElement;
+  // Call when the panel becomes visible: the online model list loads then, not when Chat opens.
+  readonly activate: () => void;
 }
 
 interface ListState {
@@ -88,6 +96,10 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
   let loaded: LoadedModel | null = null;
 
   const status = statusLine();
+  const report = (tone: 'muted' | 'ok' | 'error', text: string): void => {
+    setStatus(status, tone, text);
+    options.onProgress(busy && tone === 'muted' ? text : '');
+  };
   const catalogRegion = el('div', { class: 'stack' });
   const cancel = button({ label: 'Cancel', icon: 'close', variant: 'ghost', onClick: () => client.stop() });
   cancel.hidden = true;
@@ -166,10 +178,10 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
   };
 
   const finish = (outcome: LoadOutcome, name: string): void => {
-    if (outcome.kind === 'stopped') return setStatus(status, 'muted', 'Cancelled. An unfinished download starts again from the beginning next time.');
+    if (outcome.kind === 'stopped') return report('muted', 'Cancelled. An unfinished download starts again from the beginning next time.');
     loaded = { name, vision: outcome.vision };
     current.textContent = `Model: ${name}${outcome.vision ? ' (reads images)' : ''}`;
-    setStatus(status, 'muted', '');
+    report('muted', '');
     showPicker(false);
     options.onLoaded(loaded);
   };
@@ -177,11 +189,11 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
   const load = async (name: string, task: () => Promise<LoadOutcome>, startLabel: string): Promise<void> => {
     if (busy) return;
     setBusy(true);
-    setStatus(status, 'muted', startLabel);
+    report('muted', startLabel);
     try {
       finish(await task(), name);
     } catch (error) {
-      setStatus(status, 'error', chatErrorMessage(error));
+      report('error', chatErrorMessage(error));
     } finally {
       setBusy(false);
       void refresh();
@@ -190,7 +202,7 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
 
   const progress = (fallback: number) => (done: number, total: number): void => {
     const size = total || fallback;
-    setStatus(status, 'muted', done >= size ? 'Loading the model…' : `Downloading ${formatBytes(done)} of ${formatBytes(size)}`);
+    report('muted', done >= size ? 'Loading the model…' : `Downloading ${formatBytes(done)} of ${formatBytes(size)}`);
   };
 
   const useCatalogModel = async (model: CatalogModel): Promise<void> => {
@@ -204,7 +216,7 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
 
   const useFile = async (file: File): Promise<void> => {
     const problem = ggufHeaderProblem(await readHeader(file), file.size);
-    if (problem) return setStatus(status, 'error', problem);
+    if (problem) return report('error', problem);
     await load(file.name.replace(/\.gguf$/i, ''), () => client.loadFiles([file], DEFAULT_CONTEXT), 'Loading the model…');
   };
 
@@ -212,9 +224,9 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
     if (!(await confirmAction(`Delete ${name}?`, `This removes ${formatBytes(bytes)} from this browser. You can download it again later.`, 'Delete'))) return;
     try {
       await client.remove(urls);
-      setStatus(status, 'ok', `Deleted ${name}.`);
+      report('ok', `Deleted ${name}.`);
     } catch (error) {
-      setStatus(status, 'error', chatErrorMessage(error));
+      report('error', chatErrorMessage(error));
     }
     await refresh();
   };
@@ -223,42 +235,129 @@ export function modelPanel(options: ModelPanelOptions): ModelPanel {
   const backendSwitch = segmented<Backend>('Where the model runs', BACKENDS, options.settings().backend, (next) => {
     options.saveSettings({ backend: next });
     showBackend(next);
+    if (next === 'remote') remote.activate();
   });
   const showBackend = (backend: Backend): void => {
     local.hidden = backend !== 'local';
-    remote.hidden = backend !== 'remote';
+    remote.element.hidden = backend !== 'remote';
   };
   showBackend(options.settings().backend);
   void refresh();
 
   return {
-    element: el('section', { class: 'card stack' }, [el('div', { class: 'chat-head' }, [el('h2', { class: 'section-title', text: 'Model' }), backendSwitch]), local, remote]),
+    element: el('div', { class: 'stack' }, [el('div', { class: 'row' }, [el('span', { class: 'field-label', text: 'Where the model runs' }), backendSwitch]), local, remote.element]),
+    activate: () => {
+      if (options.settings().backend === 'remote') remote.activate();
+    },
   };
 }
 
-function remoteSettings(options: ModelPanelOptions): HTMLElement {
+const OTHER_MODEL = '__other__';
+
+function modelListMessage(error: unknown, relayed: boolean): string {
+  if (isHttpError(error) && relayed && error.upstreamStatus === undefined && error.status === 401) return 'Your session with the sync server has ended. Sign in again.';
+  if (isHttpError(error) && relayed && error.upstreamStatus === undefined && error.status === 403) return 'You do not have Chat access on the sync server. Ask an administrator.';
+  const status = isHttpError(error) ? (error.upstreamStatus ?? error.status) : undefined;
+  if (status === 401 || status === 403) return 'The API needs a valid key to list its models. Add the key, then select Load models.';
+  if (isHttpError(error) && error.type === 'network') return 'The model list could not be loaded. Check the address, or choose Other and type a model name.';
+  return chatErrorMessage(error);
+}
+
+// The service's own model list: direct when it answers browser requests, through the sync Worker when it does not.
+async function fetchModelIds(url: string, apiKey: string): Promise<string[]> {
+  const preset = presetFor(url);
+  if (preset?.relay) {
+    const config = await loadApiConfig();
+    const token = getSession()?.token;
+    if (!config || !token) throw { type: 'chat', message: 'Sign in to the sync server to load the models of this service.' };
+    return parseModelList(await postJson(`${config.baseUrl}/${RELAY_MODELS_PATH}`, { provider: preset.relay, apiKey }, { headers: { Authorization: `Bearer ${token}` } }));
+  }
+  const listUrl = modelsUrl(url);
+  if (!listUrl) throw { type: 'chat', message: 'This address has no model list. Choose Other and type a model name.' };
+  return parseModelList(await getJson(listUrl, { headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {} }));
+}
+
+interface RemoteSettings {
+  readonly element: HTMLElement;
+  // Loads the model list the first time the section is shown, so a local-only user sends no requests.
+  readonly activate: () => void;
+}
+
+function remoteSettings(options: ModelPanelOptions): RemoteSettings {
   const initial = options.settings();
-  const presetFor = (url: string): string => REMOTE_PRESETS.find((preset) => preset.url === url)?.id ?? CUSTOM_PRESET;
-  const presets = selectControl<string>('remote-preset', [...REMOTE_PRESETS.map((preset) => ({ value: preset.id, label: preset.name })), { value: CUSTOM_PRESET, label: 'Other OpenAI-compatible API' }], presetFor(initial.remoteUrl));
+  const presetIdFor = (address: string): string => presetFor(address)?.id ?? CUSTOM_PRESET;
+  const presets = selectControl<string>('remote-preset', [...REMOTE_PRESETS.map((preset) => ({ value: preset.id, label: preset.name })), { value: CUSTOM_PRESET, label: 'Other OpenAI-compatible API' }], presetIdFor(initial.remoteUrl));
   const url = el('input', { class: 'input', attrs: { type: 'url', value: initial.remoteUrl, placeholder: 'https://example.com/v1/chat/completions', 'aria-label': 'Endpoint address', autocomplete: 'off' } });
-  const model = el('input', { class: 'input', attrs: { type: 'text', value: initial.remoteModel, placeholder: 'Model name', 'aria-label': 'Model name', autocomplete: 'off' } });
   const key = el('input', { class: 'input', attrs: { type: 'password', value: options.apiKey(), placeholder: 'Only if the API needs one', 'aria-label': 'API key', autocomplete: 'off' } });
+  const modelSelect = el('select', { class: 'input', attrs: { name: 'remote-model', 'aria-label': 'Model' } });
+  const customModel = el('input', { class: 'input', attrs: { type: 'text', placeholder: 'Type the model name the API expects', 'aria-label': 'Model name', autocomplete: 'off', hidden: true } });
+  const modelStatus = statusLine();
   const status = statusLine();
+  const keyHelp = el('p', { class: 'field-hint' });
+  let request = 0;
+  let activated = false;
+
+  const showKeyHelp = (): void => {
+    const preset = presetFor(url.value);
+    replaceChildren(keyHelp, preset ? [`${preset.keyHint} `, link('Get a key', preset.keyUrl), preset.relay ? ' This service goes through your sync server, because it does not accept browser requests.' : ''] : ['Only if the API needs one.']);
+  };
+
+  const chosenModel = (): string => (modelSelect.value === OTHER_MODEL ? customModel.value.trim() : modelSelect.value);
+
+  // Lists the models, keeps the current choice selected, and offers Other for a typed name.
+  const fillModels = (ids: readonly string[], current: string): void => {
+    const known = current === '' || ids.includes(current);
+    replaceChildren(modelSelect, [
+      el('option', { text: ids.length > 0 ? 'Choose a model' : 'Load the models, or choose Other', attrs: { value: '' } }),
+      ...ids.map((id) => el('option', { text: id, attrs: { value: id } })),
+      el('option', { text: 'Other (type a name)', attrs: { value: OTHER_MODEL } }),
+    ]);
+    modelSelect.value = known ? current : OTHER_MODEL;
+    customModel.value = known ? '' : current;
+    customModel.hidden = modelSelect.value !== OTHER_MODEL;
+  };
+
+  // `current` is the model to keep selected: the saved one at first, nothing after a service change.
+  const loadModels = async (current = chosenModel()): Promise<void> => {
+    if (endpointProblem(url.value)) return setStatus(modelStatus, 'muted', '');
+    const id = (request += 1);
+    setStatus(modelStatus, 'muted', 'Loading the models…');
+    try {
+      const ids = await fetchModelIds(url.value, key.value.trim());
+      if (id !== request) return;
+      fillModels(ids, current);
+      setStatus(modelStatus, 'muted', ids.length > 0 ? `${ids.length} models. Choose one.` : 'This API listed no models. Choose Other and type a name.');
+    } catch (error) {
+      if (id === request) setStatus(modelStatus, 'error', modelListMessage(error, presetFor(url.value)?.relay !== undefined));
+    }
+  };
 
   presets.addEventListener('change', () => {
     const preset = REMOTE_PRESETS.find((entry) => entry.id === presets.value);
     if (!preset) return;
     url.value = preset.url;
-    model.value = preset.model;
+    fillModels([], '');
+    showKeyHelp();
+    void loadModels('');
+  });
+  url.addEventListener('input', showKeyHelp);
+  url.addEventListener('change', () => {
+    fillModels([], '');
+    void loadModels('');
+  });
+  key.addEventListener('change', () => void loadModels());
+  modelSelect.addEventListener('change', () => {
+    customModel.hidden = modelSelect.value !== OTHER_MODEL;
+    if (!customModel.hidden) customModel.focus();
   });
 
   const save = async (): Promise<void> => {
     const problem = endpointProblem(url.value);
     if (problem) return setStatus(status, 'error', problem);
-    if (!model.value.trim()) return setStatus(status, 'error', 'Enter the model name the API expects.');
-    const preset = REMOTE_PRESETS.find((entry) => entry.url === url.value.trim());
+    if (!chosenModel()) return setStatus(status, 'error', 'Choose a model, or choose Other and type its name.');
+    const preset = presetFor(url.value);
     if (preset?.needsKey && !key.value.trim()) return setStatus(status, 'error', `${preset.name} needs an API key.`);
-    options.saveSettings({ remoteUrl: url.value.trim(), remoteModel: model.value.trim() });
+    options.saveSettings({ remoteUrl: url.value.trim(), remoteModel: chosenModel() });
     try {
       await options.saveApiKey(key.value);
       setStatus(status, 'ok', 'Saved. Messages now go to this API.');
@@ -277,15 +376,33 @@ function remoteSettings(options: ModelPanelOptions): HTMLElement {
     }
   };
 
-  return el('div', { class: 'stack', attrs: { hidden: true } }, [
-    el('p', { class: 'muted small', text: 'Messages go straight from this browser to the API you choose. They do not pass through this app’s server.' }),
+  showKeyHelp();
+  fillModels(initial.remoteModel ? [initial.remoteModel] : [], initial.remoteModel);
+
+  const element = el('div', { class: 'stack', attrs: { hidden: true } }, [
+    el('p', { class: 'muted small', text: 'Messages go from this browser to the API you choose. NVIDIA and Ollama Cloud go through your sync server, which passes them on and stores nothing.' }),
     field('Service', presets),
-    el('div', { class: 'grid-2' }, [field('Endpoint address', url, 'An OpenAI-compatible chat completions URL.'), field('Model', model)]),
+    field('Endpoint address', url, 'An OpenAI-compatible chat completions URL.'),
     field('API key', key, 'Kept on this device only. It never syncs.'),
+    keyHelp,
+    el('div', { class: 'field' }, [
+      el('span', { class: 'field-label', text: 'Model' }),
+      el('div', { class: 'row chat-model-pick' }, [modelSelect, button({ label: 'Load models', icon: 'refresh', iconOnly: true, variant: 'ghost', onClick: () => void loadModels() })]),
+      customModel,
+      modelStatus,
+    ]),
     el('div', { class: 'row' }, [
       button({ label: 'Save', icon: 'check', variant: 'primary', disabled: !options.canEdit, onClick: () => void save() }),
       button({ label: 'Forget key', icon: 'trash', variant: 'ghost', disabled: !options.canEdit, onClick: () => void forget() }),
     ]),
     status,
   ]);
+  return {
+    element,
+    activate: () => {
+      if (activated) return;
+      activated = true;
+      void loadModels(options.settings().remoteModel);
+    },
+  };
 }

@@ -1,3 +1,4 @@
+import type { RelayProvider } from '../../../shared/relay';
 import type { RemoteTurn } from './remote';
 
 export interface CachedModel {
@@ -5,11 +6,18 @@ export interface CachedModel {
   readonly bytes: number;
 }
 
-export type ChatErrorType = 'download' | 'load' | 'oom' | 'inference' | 'storage' | 'busy' | 'remote-auth' | 'remote-refused' | 'remote-limit' | 'remote-network' | 'remote-failed';
+export type ChatErrorType = 'download' | 'load' | 'oom' | 'inference' | 'storage' | 'busy' | 'session' | 'relay-access' | 'remote-too-large' | 'remote-auth' | 'remote-refused' | 'remote-credits' | 'remote-limit' | 'remote-network' | 'remote-failed';
 
 export type ChatBackend =
   | { readonly kind: 'local' }
-  | { readonly kind: 'remote'; readonly url: string; readonly model: string; readonly apiKey: string };
+  | { readonly kind: 'remote'; readonly url: string; readonly model: string; readonly apiKey: string; readonly relay: RemoteRelay | null };
+
+// The sync Worker's relay address and the session that may use it.
+export interface RemoteRelay {
+  readonly provider: RelayProvider;
+  readonly url: string;
+  readonly sessionToken: string;
+}
 
 export type ChatTask =
   | { readonly kind: 'list' }

@@ -36,10 +36,15 @@ const MESSAGES: Readonly<Record<ChatErrorType, string>> = {
   storage: 'This browser could not store the model. Private browsing often blocks storage.',
   inference: 'Something went wrong while generating. Please try again.',
   busy: 'Another task is still running. Wait for it to finish, or stop it.',
+  session: 'Your session with the sync server has ended. Sign in again.',
+  'relay-access': 'You do not have Chat access on the sync server. Ask an administrator.',
+  'remote-too-large': 'This chat is too large to send. Start a new chat, or send fewer or smaller attachments.',
   'remote-auth': 'The online API rejected the API key. Check the key and try again.',
   'remote-refused': 'The online API refused the request. The key may not have access to this model, or the service may be limiting free use. Try again later.',
   'remote-limit': 'The online API is rate limiting requests. Wait a moment and try again.',
-  'remote-network': 'The online API could not be reached. Check the address, and for a server on this device, allow this site as an origin.',
+  // Some APIs (Hugging Face) reject a bad key without CORS headers, so the browser sees only a failed request.
+  'remote-network': 'The online API did not answer, or refused the request without saying why. Check the address, the API key, and its permissions. For a server on this device, allow this site as an origin.',
+  'remote-credits': 'The account for this online API has no credit left. Add credit, or choose another service.',
   'remote-failed': 'The online API returned an error. Check the address and the model name.',
 };
 const WORKER_FAILED: ChatError = { type: 'chat', message: 'The chat engine stopped. Reload the page and try again.' };

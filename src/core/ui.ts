@@ -172,6 +172,36 @@ export function openFormDialog(options: FormDialogOptions): HTMLDialogElement {
   return dialog;
 }
 
+export interface DialogOptions {
+  readonly title: string;
+  readonly body: readonly Child[];
+  readonly wide?: boolean;
+  readonly onClose?: () => void;
+}
+
+// A dialog without a form footer, for content such as pickers. Escape and the close button close it.
+export function openDialog(options: DialogOptions): HTMLDialogElement {
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const dialog = el('dialog', { class: options.wide ? 'dialog dialog-wide' : 'dialog', attrs: { 'aria-label': options.title } });
+  append(dialog, [
+    el('header', { class: 'dialog-header' }, [el('h2', { class: 'dialog-title', text: options.title }), button({ label: 'Close', icon: 'close', iconOnly: true, variant: 'ghost', onClick: () => dialog.close() })]),
+    el('div', { class: 'dialog-body' }, options.body),
+  ]);
+  dialog.addEventListener('close', () => {
+    // If the caller already moved focus elsewhere (for example to a message box), keep it there.
+    const active = document.activeElement;
+    const focusWasInDialog = !active || active === document.body || dialog.contains(active);
+    dialog.remove();
+    options.onClose?.();
+    if (!focusWasInDialog) return;
+    if (opener?.isConnected) opener.focus();
+    else document.getElementById('main')?.focus();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
 export function confirmAction(title: string, message: string, confirmLabel: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     openFormDialog({

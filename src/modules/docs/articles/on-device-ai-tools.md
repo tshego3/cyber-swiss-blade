@@ -26,11 +26,19 @@ Each model runs in a Web Worker, so the page stays responsive while a model load
 
 ## Chat
 
-Open [Chat](app:chat). The page has your chats on the left (under **Chats** on a phone), the **Model** section, and the chat.
+Open [Chat](app:chat). The page has your chats on the left (under **Chats** on a phone) and the chat on the right. The bar above the chat has these controls:
+
+| Control | What it does |
+| --- | --- |
+| Model button | Shows the current model, or **Choose a model**. Select it to choose a model or set up an online API. |
+| Prompts icon | Opens your saved prompts. |
+| Settings icon | Opens the chat settings. |
+| Download icon | Saves the chat as a Markdown file. |
+| Delete icon | Deletes the chat. |
 
 ### Choose a model on this device
 
-1. In **Model**, select **This device**.
+1. Select the model button, then select **This device**.
 2. Do one of these steps:
    - In **Models**, select **Download** next to a model. Read the size and the licence, then select **Download** again.
    - Select **Use** next to a model that shows **Downloaded**.
@@ -57,28 +65,37 @@ To stop a download, select **Cancel**. An unfinished download starts again from 
 
 ### Use an online API
 
-1. In **Model**, select **Online API**.
+1. Select the model button, then select **Online API**.
 2. In **Service**, select a service, or select **Other OpenAI-compatible API**.
-3. Check the **Endpoint address** and the **Model** name.
-4. If the service needs one, type your **API key**.
-5. Select **Save**.
+3. If the service needs one, type your **API key**.
+4. In **Model**, choose a model from the list. The list comes from the service and loads when you choose the service. To load it again, for example after you add a key, select the refresh icon.
+5. If the model is not in the list, choose **Other (type a name)** and type the model name.
+6. Select **Save**.
 
-| Service | Endpoint address | API key |
-| --- | --- | --- |
-| OpenRouter | `https://openrouter.ai/api/v1/chat/completions` | Necessary |
-| Hugging Face Inference | `https://router.huggingface.co/v1/chat/completions` | Necessary |
-| OpenAI | `https://api.openai.com/v1/chat/completions` | Necessary |
-| Ollama on this device | `http://localhost:11434/v1/chat/completions` | Not used |
-| LM Studio on this device | `http://localhost:1234/v1/chat/completions` | Not used |
+The app does not choose a model for you. Chat starts only after you choose one.
 
-Messages go straight from your browser to the service. They do not pass through this app's server. The API key stays on this device and never syncs. To remove it, select **Forget key**.
+| Service | API key | Model list | Route |
+| --- | --- | --- | --- |
+| OpenRouter | An OpenRouter API key | Loads without a key | Direct |
+| Hugging Face Inference | A fine-grained token with **Make calls to Inference Providers**. A read token does not work. | Loads without a key | Direct |
+| NVIDIA NIM | An API key from build.nvidia.com | Loads without a key | Through your sync server |
+| Ollama Cloud | An Ollama API key | Loads without a key | Through your sync server |
+| OpenAI | An OpenAI API key | Needs the key | Direct |
+| Ollama on this device | Not used | Your installed models | Direct |
+| LM Studio on this device | Not used | Your loaded models | Direct |
+
+Below the API key, the dialog shows what kind of key the service needs and a **Get a key** link.
+
+Direct services get your messages straight from your browser. NVIDIA NIM and Ollama Cloud do not accept requests from a browser, so your sync server passes those requests on. It checks that you are signed in, sends the request only to that service, and stores neither the key nor the messages.
+
+The API key stays on this device and never syncs. To remove it, select **Forget key**.
 
 If you use Ollama or LM Studio, allow this site as an origin. For Ollama, set the `OLLAMA_ORIGINS` environment variable to this site's address, then restart Ollama. For LM Studio, turn on CORS in the server settings.
 
 ### Send a message
 
 1. Type your message.
-2. Optional: select **Attach** to add files.
+2. Optional: select the paperclip icon to attach files.
 3. Press Enter to send. Press Shift+Enter to add a new line.
 4. To stop a long reply, select **Stop**. The text that the model wrote so far stays in the chat, marked **Stopped**.
 
@@ -99,7 +116,7 @@ The model gets the text of a document again with your later messages, until you 
 
 ### Use saved prompts
 
-1. Select **Prompts**.
+1. Select the prompts icon.
 2. To save a prompt, type a **Name** and the **Prompt**, then select **Save prompt**.
 3. Next to a saved prompt, select **Insert** to add it to your message, or **Use as system prompt**.
 
@@ -107,7 +124,7 @@ Saved prompts sync to your other devices.
 
 ### Change the settings
 
-Open **Settings** below the message box. The settings save when you change them and sync to your other devices.
+Select the settings icon, change the settings, then select **Save**. The settings sync to your other devices.
 
 | Setting | Range | Default | Effect |
 | --- | --- | --- | --- |
@@ -122,8 +139,8 @@ The context window of a model on this device is 4096 tokens, or less if the mode
 - Chats save as you go and sync to your other devices. Select a chat in the list to continue it. Chat shows only your own chats.
 - A saved message keeps at most 100,000 characters. The model still gets the full text when you send it.
 - To start again, select **New chat**.
-- To save a chat as a Markdown file, select **Download transcript**. The file does not include the reasoning.
-- To remove a chat from all your devices, select **Delete chat**, then **Delete**.
+- To save a chat as a Markdown file, select the download icon. The file does not include the reasoning.
+- To remove a chat from all your devices, select the delete icon, then **Delete**.
 
 ### Delete a downloaded model
 
@@ -236,8 +253,12 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 | "Not enough memory on this device for this model." | The model is too large for the device. | Use a smaller chat model, or close other tabs. |
 | "This is not a GGUF file." | The file is not a GGUF model, or it is damaged. | Use a `.gguf` file, and download it again if necessary. |
 | "This model cannot read images or video." | The model has no vision projector. | Choose a model that reads images, or remove those files. |
-| "The online API rejected the API key." | The key is wrong or has expired. | Check the key in **Model**, then select **Save**. |
-| "The online API could not be reached." | The address is wrong, or a server on this device does not allow this site. | Check the address. For Ollama or LM Studio, allow this site as an origin. |
+| "The online API rejected the API key." | The key is wrong or has expired. | Select the model button, check the key, then select **Save**. |
+| "The online API did not answer, or refused the request without saying why." | The address is wrong, the key has the wrong permissions, or a server on this device does not allow this site. Hugging Face rejects a read token this way. | Check the address and the key. For Hugging Face, make a fine-grained token with **Make calls to Inference Providers**. For Ollama or LM Studio, allow this site as an origin. |
+| "The account for this online API has no credit left." | The free or paid credit is used up. | Add credit, or choose another service. |
+| "Sign in to the sync server to use this service." | NVIDIA NIM and Ollama Cloud go through the sync server. | Sign in, and make sure that the server address is set. |
+| "Your session with the sync server has ended. Sign in again." | NVIDIA NIM and Ollama Cloud need a valid sign-in, and the session ended. | Sign in again. Your API key is fine. |
+| "This chat is too large to send." | The chat, with its documents and images, is larger than the sync server accepts (8 MB). | Start a new chat, or send fewer or smaller attachments. |
 | "The online API refused the request." | The key cannot use this model, or the service limits free use. | Check the model name, or try again later. |
 | "No text could be read from this PDF." | The PDF is a scan. | Use a PDF with text, or paste the text. |
 | "Another task is still running." | A model loads or a reply streams. | Wait for it to finish, or select **Stop** or **Cancel**. |
