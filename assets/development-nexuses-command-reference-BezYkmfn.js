@@ -416,12 +416,6 @@ curl -i -X GET "http://localhost:3000/{id}" -H "accept: */*" -H "Authorization: 
 
 curl -i -X POST "http://localhost:3000/" -H "accept: */*" -H "Content-Type: application/json" -d "{\\"author\\":\\"Test Author\\",\\"books\\":[{\\"title\\":\\"Test Title\\",\\"year\\":2007}]}"
 
-curl -i -X POST "https://repository-manager-server.netlify.app/api/nexuses/" -H "accept: */*" -H "Content-Type: application/json" -d "{\\"nexus\\":\\"Material Components Web - Codelabs Master - MDC-101 Starter\\",\\"raw_nexus\\":\\"https://codelabs.developers.google.com/codelabs/mdc-101-web/#1\\"}"
-
-curl -i -X POST "https://repository-manager-server.netlify.app/api/nexuses/" -H "accept: */*" -H "Content-Type: application/json" -d "{\\"nexus\\":\\"MDC Web on other frameworks\\",\\"raw_nexus\\":\\"https://m2.material.io/develop/web/guides/framework-wrappers\\"}"
-
-curl -i -X POST "https://repository-manager-server.netlify.app/api/nexuses/" -H "accept: */*" -H "Content-Type: application/json" -d "{\\"nexus\\":\\"Material Web Components for Angular\\",\\"raw_nexus\\":\\"https://trimox.github.io/angular-mdc-web/#/angular-mdc-web/home\\"}"
-
 curl -i -X PUT "http://localhost:3000/{id}" -H "accept: */*" -H "Content-Type: application/json" -d "{\\"author\\":\\"Sample Author\\",\\"books\\":[{\\"title\\":\\"Sample Title\\",\\"year\\":2008}]}"
 
 curl -i -X PATCH "http://localhost:3000/{id}" -H "accept: */*" -H "Content-Type: application/json" -d "{\\"author\\":\\"Sample Author\\",\\"books\\":[{\\"title\\":\\"Sample Title\\",\\"year\\":2008}]}"
