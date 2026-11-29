@@ -7,6 +7,7 @@ import { chatModule } from './chat/module';
 import { docsModule } from './docs/module';
 import { textModule } from './text/module';
 import { quotationsModule } from './quotations/module';
+import { repositoryModule } from './repository/module';
 import { timesheetModule } from './timesheet/module';
 
-export const MODULES: readonly ToolModule[] = [timesheetModule, quotationsModule, aesModule, base64Module, textModule, audioModule, chatModule, aiModule, docsModule];
+export const MODULES: readonly ToolModule[] = [timesheetModule, quotationsModule, repositoryModule, aesModule, base64Module, textModule, audioModule, chatModule, aiModule, docsModule];

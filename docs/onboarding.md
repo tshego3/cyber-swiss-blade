@@ -67,7 +67,7 @@ You do not need a MongoDB or Cloudflare account for this part.
 5. Press **Ctrl + K**. On macOS, press **Command + K**.
    **Result:** The command palette opens.
 
-> **NOTE:** Timesheet, Quotations, and Chat show **Sign in**. They need a Worker and an account. Part 7 shows how to run the Worker on your computer. On-device AI needs no account, but its first run downloads a model (70 MB to 470 MB).
+> **NOTE:** Timesheet, Quotations, Repository manager, and Chat show **Sign in**. They need a Worker and an account. Part 7 shows how to run the Worker on your computer. On-device AI needs no account, but its first run downloads a model (70 MB to 470 MB).
 
 ### 2.4 Stop the app
 
@@ -96,7 +96,7 @@ You do not need a MongoDB or Cloudflare account for this part.
 | `src/core/auth-view.ts`, `admin-view.ts` | The sign-in screen, and the Administration screen for users, roles, and permissions. |
 | `shared/access.ts` | The list of restricted tools, their collections, and the default roles. The app and the Worker both read it. |
 | `src/modules/registry.ts` | The list of tools. |
-| `src/modules/<tool>/` | One tool: `timesheet`, `quotations`, `aes`, `base64`, `text`, `audio`, `chat`, `ai`, or `docs`. |
+| `src/modules/<tool>/` | One tool: `timesheet`, `quotations`, `repository`, `aes`, `base64`, `text`, `audio`, `chat`, `ai`, or `docs`. |
 | `src/modules/chat/chat.worker.ts`, `src/modules/ai/models.worker.ts` | The Web Workers that run the AI models. All WebAssembly runs in workers, never on the main page. |
 | `src/styles/` | Colours, fonts, spacing, and the layout. |
 | `shared/` | Code that the app and the Worker both use. |

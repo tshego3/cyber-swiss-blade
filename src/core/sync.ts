@@ -1,4 +1,4 @@
-import { MAX_CHANGES_PER_COLLECTION, type CollectionSyncRequest, type SyncRecord } from '../../shared/protocol';
+import { MAX_CHANGES_PER_COLLECTION, MAX_COLLECTIONS_PER_SYNC, type CollectionSyncRequest, type SyncRecord } from '../../shared/protocol';
 import { isApiError, loadApiConfig, postSync, type ApiAuth } from './api';
 import { applySyncResult, getCursor, getMeta, getRecord, listOutbox, onDataChange, setMeta, type OutboxEntry } from './db';
 import { expireSession, getSession, refreshSession } from './session';
@@ -150,7 +150,23 @@ async function syncRounds(auth: ApiAuth, collections: readonly string[], sameUse
   }
 }
 
+// The Worker accepts at most MAX_COLLECTIONS_PER_SYNC collections in one request.
+export function collectionGroups(collections: readonly string[], size = MAX_COLLECTIONS_PER_SYNC): string[][] {
+  const groups: string[][] = [];
+  for (let start = 0; start < collections.length; start += size) groups.push(collections.slice(start, start + size));
+  return groups;
+}
+
 async function syncRound(auth: ApiAuth, collections: readonly string[], sameUser: () => boolean): Promise<boolean> {
+  let hasMore = false;
+  for (const group of collectionGroups(collections)) {
+    hasMore = (await syncGroup(auth, group, sameUser)) || hasMore;
+    if (!sameUser()) return false;
+  }
+  return hasMore;
+}
+
+async function syncGroup(auth: ApiAuth, collections: readonly string[], sameUser: () => boolean): Promise<boolean> {
   const prepared = new Map<string, PreparedCollection>();
   const budget: Budget = { remaining: PUSH_BYTE_BUDGET, used: false };
   for (const collection of collections) {

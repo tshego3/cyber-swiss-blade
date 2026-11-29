@@ -20,7 +20,9 @@ export const prompts = createRepository<SavedPrompt>(CHAT_COLLECTIONS.prompts, p
 export const settings = createRepository<ChatSettings>(CHAT_COLLECTIONS.settings, settingsShape);
 
 const API_KEY_META = 'chat-remote-api-key';
-const [DEFAULT_PRESET] = REMOTE_PRESETS;
+// The default is OpenRouter, which takes a message list in a POST. The keyless prompt services put the
+// messages in the address, where they may be logged, so the user must choose them on purpose.
+const DEFAULT_PRESET = REMOTE_PRESETS.find((preset) => preset.id === 'openrouter');
 
 export const DEFAULT_SETTINGS: ChatSettings = {
   ...DEFAULT_GENERATION,

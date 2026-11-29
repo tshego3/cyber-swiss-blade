@@ -6,10 +6,10 @@ import wllamaWasmUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url';
 // Safari has no WebAssembly Memory64 or JSPI, so wllama switches to this 32-bit build there. Served from this site, not the CDN.
 import compatWasmUrl from '@wllama/wllama-compat/wasm/wllama.wasm?url';
 import compatWorkerUrl from '@wllama/wllama-compat/wasm/wllama.js?url';
-import { isHttpError, postEventStream, type HttpError } from '../../core/http';
+import { getText, isHttpError, postEventStream, type HttpError } from '../../core/http';
 import { resolveGpuLayers } from './catalog';
 import type { ChatBackend, ChatErrorType, ChatReply, ChatRequest, ChatTask } from './protocol';
-import { parseRemoteEvent, remotePayload, type RemoteTurn } from './remote';
+import { extractReply, flattenTurns, parseRemoteEvent, promptUrl, remotePayload, type RemoteTurn } from './remote';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -33,6 +33,8 @@ const MEMORY64_PROBE = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00,
 const LOAD_TIMEOUT_MS = 300_000;
 const REMOTE_FAILED = { failure: 'remote-failed' };
 const REMOTE_TIMEOUT_MS = 60_000;
+// Free prompt endpoints answer in one piece, often slowly.
+const PROMPT_TIMEOUT_MS = 120_000;
 const MEMORY_PATTERN = /out of memory|\boom\b|cannot enlarge memory|could not allocate|failed to allocate/i;
 
 // A relay passes on a provider failure with its status in upstreamStatus. A 401 or 403 without it comes
@@ -44,6 +46,7 @@ function remoteError(error: HttpError): ChatErrorType | 'aborted' {
   if (error.upstreamStatus === undefined && error.status === 403 && relayed) return 'relay-access';
   if (status === 413) return 'remote-too-large';
   if (status === 401) return 'remote-auth';
+  // Some services (OpenRouter) answer 402, and Hugging Face may answer 403 or 429, when credit runs out.
   if (status === 402) return 'remote-credits';
   if (status === 403) return 'remote-refused';
   if (status === 429) return 'remote-limit';
@@ -235,9 +238,18 @@ async function generateRemote(task: Extract<ChatTask, { kind: 'chat' }>, backend
   });
 }
 
+// Free endpoints that take the chat as one prompt in the address and answer in one piece, without streaming.
+async function generatePrompt(task: Extract<ChatTask, { kind: 'chat' }>, backend: Extract<ChatBackend, { kind: 'remote' }>, signal: AbortSignal, write: (thought: string, text: string) => void): Promise<void> {
+  const response = await getText(promptUrl(backend.url, flattenTurns(task.turns), backend.model), { signal, timeoutMs: PROMPT_TIMEOUT_MS });
+  const reply = extractReply(response.text, response.contentType);
+  if (!reply) throw REMOTE_FAILED;
+  write('', reply);
+}
+
 async function generate(id: number, task: Extract<ChatTask, { kind: 'chat' }>, signal: AbortSignal): Promise<void> {
   relayed = task.backend.kind === 'remote' && task.backend.relay !== null;
   const write = thinkTagger((text) => post({ id, type: 'token', text }));
+  if (task.backend.kind === 'remote' && task.backend.mode === 'prompt-get') return generatePrompt(task, task.backend, signal, write);
   if (task.backend.kind === 'remote') return generateRemote(task, task.backend, signal, write);
   return generateLocal(task, signal, write);
 }

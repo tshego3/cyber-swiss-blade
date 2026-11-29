@@ -18,7 +18,7 @@ import { messageElement, type MessageView } from './messages';
 import { modelPanel, type LoadedModel, type ModelPanel } from './model-panel';
 import { openPromptLibrary } from './prompts';
 import type { ChatBackend } from './protocol';
-import { endpointProblem, presetFor, type RemoteTurn } from './remote';
+import { endpointProblem, modeFor, presetFor, type RemoteTurn } from './remote';
 import { chatErrorMessage, setStatus, statusLine } from './status';
 import { CHAT_COLLECTIONS, type ChatSettings, type Conversation, type StoredMessage } from './types';
 
@@ -55,21 +55,14 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   // Set when Stop is pressed while the backend is still being looked up, before the request starts.
   let cancelRequested = false;
   let modelDialog: HTMLDialogElement | null = null;
+  let historyDialog: HTMLDialogElement | null = null;
   // Document text stays in memory for this visit, by message ID, so follow-up questions can use it. It never syncs.
   const sessionDocuments = new Map<string, readonly DocumentText[]>();
 
-  // Conversations
-  const listRegion = el('div', { class: 'chat-list', attrs: { id: 'chat-list' } });
-  // On narrow screens the list folds away so the chat comes first.
-  const listToggle = el('button', { class: 'button button-ghost chat-list-toggle', attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'chat-list' } }, ['Chats']);
-  const sidebar = el('aside', { class: 'card chat-sidebar', attrs: { 'aria-label': 'Conversations' } }, [
-    el('div', { class: 'row' }, [button({ label: 'New chat', icon: 'plus', variant: 'primary', onClick: () => openConversation(null) }), listToggle]),
-    listRegion,
-  ]);
-  listToggle.addEventListener('click', () => {
-    const open = sidebar.classList.toggle('is-open');
-    listToggle.setAttribute('aria-expanded', String(open));
-  });
+  // Conversations open in a dialog, so the chat keeps the full width.
+  const listRegion = el('div', { class: 'chat-list' });
+  const historyButton = iconButton('Chat history', 'clock', () => openHistory());
+  const newButton = iconButton('New chat', 'plus', () => openConversation(null));
 
   // Chat card: a top bar, the messages, and one composer box.
   const title = el('h2', { class: 'chat-title', text: 'New chat' });
@@ -98,7 +91,10 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   const revealChat = (): void => composerBox.scrollIntoView({ block: 'nearest' });
 
   const chatCard = el('section', { class: 'card chat-card' }, [
-    el('div', { class: 'chat-bar' }, [title, el('div', { class: 'chat-bar-actions' }, [modelButton, ...barActions])]),
+    el('div', { class: 'chat-bar' }, [
+      el('div', { class: 'chat-bar-start' }, [historyButton, newButton, title]),
+      el('div', { class: 'chat-bar-actions' }, [modelButton, ...barActions]),
+    ]),
     log,
     composerBox,
     status,
@@ -164,7 +160,8 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
     deleteButton.disabled = busy || !canEdit || activeId === null;
     // A reply and a model load share one worker, so the model picker waits while a reply streams.
     modelButton.disabled = generating;
-    sidebar.inert = busy;
+    historyButton.disabled = busy;
+    newButton.disabled = busy;
     modelLabel.textContent = describeModel();
     modelButton.classList.toggle('needs-model', settings.backend === 'local' && !model && !loadingModel);
     picker.accept = settings.backend === 'remote' || model?.vision ? `${DOCUMENT_ACCEPT},${VISION_ACCEPT}` : DOCUMENT_ACCEPT;
@@ -203,8 +200,7 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
         list.items.map((item) =>
           el('li', {}, [
             el('button', { class: 'chat-conversation', attrs: { type: 'button', 'aria-current': item.id === activeId ? 'true' : undefined }, on: { click: () => {
-              sidebar.classList.remove('is-open');
-              listToggle.setAttribute('aria-expanded', 'false');
+              historyDialog?.close();
               openConversation(item.id);
               revealChat();
             } } }, [
@@ -219,8 +215,12 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
 
   const setList = (patch: Partial<ListState>): void => {
     list = { ...list, ...patch };
-    listToggle.textContent = list.items.length > 0 ? `Chats (${list.items.length})` : 'Chats';
     renderList();
+  };
+
+  const openHistory = (): void => {
+    if (generating) return;
+    historyDialog = openDialog({ title: 'Chat history', body: [listRegion], onClose: () => (historyDialog = null) });
   };
 
   const loadList = async (): Promise<void> => {
@@ -324,13 +324,15 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   const remoteBackend = async (): Promise<ChatBackend | string> => {
     if (endpointProblem(settings.remoteUrl) || !settings.remoteModel) return 'Set up the online API first. Select the model button.';
     const preset = presetFor(settings.remoteUrl);
+    const mode = modeFor(settings.remoteUrl);
     if (preset?.needsKey && !apiKey) return `${preset.name} needs an API key. Add it with the model button.`;
-    if (!preset?.relay) return { kind: 'remote', url: settings.remoteUrl, model: settings.remoteModel, apiKey, relay: null };
+    if (mode === 'prompt-get' && attachments.some((file) => file.images.length > 0)) return 'This free service cannot read images or video. Remove those files, or choose another service.';
+    if (!preset?.relay) return { kind: 'remote', url: settings.remoteUrl, model: settings.remoteModel, apiKey, mode, relay: null };
     // Relayed services go through the sync Worker, so they need its address and the current session.
     const config = await loadApiConfig();
     const token = getSession()?.token;
     if (!config || !token) return 'Sign in to the sync server to use this service.';
-    return { kind: 'remote', url: settings.remoteUrl, model: settings.remoteModel, apiKey, relay: { provider: preset.relay, url: `${config.baseUrl}/${RELAY_PATH}`, sessionToken: token } };
+    return { kind: 'remote', url: settings.remoteUrl, model: settings.remoteModel, apiKey, mode, relay: { provider: preset.relay, url: `${config.baseUrl}/${RELAY_PATH}`, sessionToken: token } };
   };
 
   const backendFor = async (): Promise<ChatBackend | string> => {
@@ -472,7 +474,7 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
     engine = createEngine();
     root.append(
       el('div', { class: 'module-header' }, [pageHeader({ title: 'Chat', subtitle: 'Chat with a model in this browser or an online API.' })]),
-      el('div', { class: 'chat-layout' }, [sidebar, el('div', { class: 'chat-main' }, [chatCard])]),
+      chatCard,
     );
     updateControls();
     renderLog();
@@ -485,6 +487,7 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
     stopChanges();
     cancelAnimationFrame(frame);
     modelDialog?.close();
+    historyDialog?.close();
     client.dispose();
     root.replaceChildren();
   };

@@ -115,6 +115,25 @@ export async function getJson(url: string, options: RequestOptions = {}): Promis
   }
 }
 
+export interface TextResponse {
+  readonly text: string;
+  readonly contentType: string;
+}
+
+// A GET whose answer may be plain text or JSON. The timeout covers the whole body.
+export async function getText(url: string, options: RequestOptions = {}): Promise<TextResponse> {
+  const guard = deadline(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal);
+  try {
+    const response = await fetch(url, { headers: { Accept: 'text/plain, application/json', ...options.headers }, signal: guard.signal });
+    if (!response.ok) throw statusError(response);
+    return { text: await response.text(), contentType: response.headers.get('content-type') ?? '' };
+  } catch (error) {
+    throw failure(error, guard, options.signal);
+  } finally {
+    guard.dispose();
+  }
+}
+
 export async function postJson(url: string, body: unknown, options: RequestOptions = {}): Promise<unknown> {
   const guard = deadline(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal);
   try {

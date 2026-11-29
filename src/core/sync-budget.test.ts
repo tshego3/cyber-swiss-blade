@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { countWithinBudget } from './sync';
+import { collectionGroups, countWithinBudget } from './sync';
+
+describe('collectionGroups', () => {
+  it('splits the collections into requests of at most 16', () => {
+    const names = Array.from({ length: 17 }, (_, index) => `c${index}`);
+    expect(collectionGroups(names).map((group) => group.length)).toEqual([16, 1]);
+    expect(collectionGroups(names.slice(0, 16))).toHaveLength(1);
+    expect(collectionGroups([])).toEqual([]);
+  });
+});
 
 describe('countWithinBudget', () => {
   it('takes changes in order until the next one would pass the budget', () => {

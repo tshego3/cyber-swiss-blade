@@ -19,7 +19,7 @@ import { RELAY_MODELS_PATH } from '../../../shared/relay';
 import { loadApiConfig } from '../../core/api';
 import { getJson, isHttpError, postJson } from '../../core/http';
 import { getSession } from '../../core/session';
-import { REMOTE_PRESETS, endpointProblem, modelsUrl, parseModelList, presetFor } from './remote';
+import { REMOTE_PRESETS, endpointProblem, modelsUrl, parseModelList, presetFor, type ModelOption } from './remote';
 import type { Backend, ChatSettings } from './types';
 import { chatErrorMessage, setStatus, statusLine } from './status';
 
@@ -263,9 +263,11 @@ function modelListMessage(error: unknown, relayed: boolean): string {
   return chatErrorMessage(error);
 }
 
-// The service's own model list: direct when it answers browser requests, through the sync Worker when it does not.
-async function fetchModelIds(url: string, apiKey: string): Promise<string[]> {
+// The service's own model list: fixed for some free services, direct when the API answers browser requests,
+// and through the sync Worker when it does not. Free models come first.
+async function fetchModelOptions(url: string, apiKey: string): Promise<ModelOption[]> {
   const preset = presetFor(url);
+  if (preset?.fixedModels) return preset.fixedModels.map((id) => ({ id, free: preset.free }));
   if (preset?.relay) {
     const config = await loadApiConfig();
     const token = getSession()?.token;
@@ -274,7 +276,7 @@ async function fetchModelIds(url: string, apiKey: string): Promise<string[]> {
   }
   const listUrl = modelsUrl(url);
   if (!listUrl) throw { type: 'chat', message: 'This address has no model list. Choose Other and type a model name.' };
-  return parseModelList(await getJson(listUrl, { headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {} }));
+  return parseModelList(await getJson(listUrl, { headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {} }), preset?.needsKey === false);
 }
 
 interface RemoteSettings {
@@ -304,12 +306,12 @@ function remoteSettings(options: ModelPanelOptions): RemoteSettings {
 
   const chosenModel = (): string => (modelSelect.value === OTHER_MODEL ? customModel.value.trim() : modelSelect.value);
 
-  // Lists the models, keeps the current choice selected, and offers Other for a typed name.
-  const fillModels = (ids: readonly string[], current: string): void => {
-    const known = current === '' || ids.includes(current);
+  // Lists the models (free ones first, labelled), keeps the current choice selected, and offers Other for a typed name.
+  const fillModels = (models: readonly ModelOption[], current: string): void => {
+    const known = current === '' || models.some((option) => option.id === current);
     replaceChildren(modelSelect, [
-      el('option', { text: ids.length > 0 ? 'Choose a model' : 'Load the models, or choose Other', attrs: { value: '' } }),
-      ...ids.map((id) => el('option', { text: id, attrs: { value: id } })),
+      el('option', { text: models.length > 0 ? 'Choose a model' : 'Load the models, or choose Other', attrs: { value: '' } }),
+      ...models.map((option) => el('option', { text: option.free ? `${option.id} · Free` : option.id, attrs: { value: option.id } })),
       el('option', { text: 'Other (type a name)', attrs: { value: OTHER_MODEL } }),
     ]);
     modelSelect.value = known ? current : OTHER_MODEL;
@@ -323,10 +325,12 @@ function remoteSettings(options: ModelPanelOptions): RemoteSettings {
     const id = (request += 1);
     setStatus(modelStatus, 'muted', 'Loading the models…');
     try {
-      const ids = await fetchModelIds(url.value, key.value.trim());
+      const models = await fetchModelOptions(url.value, key.value.trim());
       if (id !== request) return;
-      fillModels(ids, current);
-      setStatus(modelStatus, 'muted', ids.length > 0 ? `${ids.length} models. Choose one.` : 'This API listed no models. Choose Other and type a name.');
+      fillModels(models, current);
+      const free = models.filter((option) => option.free).length;
+      const summary = free > 0 && free < models.length ? `${models.length} models, ${free} free (listed first).` : `${models.length} models.`;
+      setStatus(modelStatus, 'muted', models.length > 0 ? `${summary} Choose one.` : 'This API listed no models. Choose Other and type a name.');
     } catch (error) {
       if (id === request) setStatus(modelStatus, 'error', modelListMessage(error, presetFor(url.value)?.relay !== undefined));
     }
@@ -377,12 +381,12 @@ function remoteSettings(options: ModelPanelOptions): RemoteSettings {
   };
 
   showKeyHelp();
-  fillModels(initial.remoteModel ? [initial.remoteModel] : [], initial.remoteModel);
+  fillModels(initial.remoteModel ? [{ id: initial.remoteModel, free: false }] : [], initial.remoteModel);
 
   const element = el('div', { class: 'stack', attrs: { hidden: true } }, [
     el('p', { class: 'muted small', text: 'Messages go from this browser to the API you choose. NVIDIA and Ollama Cloud go through your sync server, which passes them on and stores nothing.' }),
     field('Service', presets),
-    field('Endpoint address', url, 'An OpenAI-compatible chat completions URL.'),
+    field('Endpoint address', url, 'An OpenAI-compatible chat completions URL, or a free address with {prompt} where the message goes.'),
     field('API key', key, 'Kept on this device only. It never syncs.'),
     keyHelp,
     el('div', { class: 'field' }, [

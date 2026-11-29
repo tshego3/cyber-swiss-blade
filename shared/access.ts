@@ -36,6 +36,13 @@ export const MODULE_ACCESS = {
     defaultView: [REGISTERED],
     defaultEdit: [REGISTERED],
   },
+  repository: {
+    title: 'Repository manager',
+    collections: ['repository_notes', 'repository_nexuses', 'repository_vibrations', 'repository_imports'],
+    ownerScoped: ['repository_notes', 'repository_nexuses', 'repository_vibrations', 'repository_imports'],
+    defaultView: [REGISTERED],
+    defaultEdit: [REGISTERED],
+  },
 } as const satisfies Readonly<Record<string, ModuleAccess>>;
 
 export type RestrictedModuleId = keyof typeof MODULE_ACCESS;

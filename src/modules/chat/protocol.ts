@@ -1,5 +1,5 @@
 import type { RelayProvider } from '../../../shared/relay';
-import type { RemoteTurn } from './remote';
+import type { RemoteMode, RemoteTurn } from './remote';
 
 export interface CachedModel {
   readonly url: string;
@@ -10,7 +10,7 @@ export type ChatErrorType = 'download' | 'load' | 'oom' | 'inference' | 'storage
 
 export type ChatBackend =
   | { readonly kind: 'local' }
-  | { readonly kind: 'remote'; readonly url: string; readonly model: string; readonly apiKey: string; readonly relay: RemoteRelay | null };
+  | { readonly kind: 'remote'; readonly url: string; readonly model: string; readonly apiKey: string; readonly mode: RemoteMode; readonly relay: RemoteRelay | null };
 
 // The sync Worker's relay address and the session that may use it.
 export interface RemoteRelay {

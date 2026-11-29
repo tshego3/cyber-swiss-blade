@@ -74,15 +74,24 @@ To stop a download, select **Cancel**. An unfinished download starts again from 
 
 The app does not choose a model for you. Chat starts only after you choose one.
 
-| Service | API key | Model list | Route |
-| --- | --- | --- | --- |
-| OpenRouter | An OpenRouter API key | Loads without a key | Direct |
-| Hugging Face Inference | A fine-grained token with **Make calls to Inference Providers**. A read token does not work. | Loads without a key | Direct |
-| NVIDIA NIM | An API key from build.nvidia.com | Loads without a key | Through your sync server |
-| Ollama Cloud | An Ollama API key | Loads without a key | Through your sync server |
-| OpenAI | An OpenAI API key | Needs the key | Direct |
-| Ollama on this device | Not used | Your installed models | Direct |
-| LM Studio on this device | Not used | Your loaded models | Direct |
+The list shows free services first.
+
+| Service | Cost | API key | Model list | Route |
+| --- | --- | --- | --- | --- |
+| Prexzy | Free | Not used | One model | Direct |
+| OpenRouter | Free models with a free key | An OpenRouter API key | Free models first, marked **Free** | Direct |
+| Hugging Face Inference | Small free monthly credit | A fine-grained token with **Make calls to Inference Providers**. A read token does not work. | Free models first, marked **Free** | Direct |
+| NVIDIA NIM | Free credits | An API key from build.nvidia.com | Loads without a key | Through your sync server |
+| Ollama Cloud | Free tier | An Ollama API key | Loads without a key | Through your sync server |
+| OpenAI | Paid | An OpenAI API key | Needs the key | Direct |
+| Ollama on this device | Free | Not used | Your installed models | Direct |
+| LM Studio on this device | Free | Not used | Your loaded models | Direct |
+
+If a service says that you have no credit, add credit, or choose another model or service. OpenRouter and Hugging Face mark their free models with **Free**. Prexzy needs no key, but read the warning below first.
+
+> **WARNING:** Prexzy is a free third-party service. Chat puts your messages in the web address, and the service may log them. Do not send personal or confidential data. Prexzy cannot read images or video, and long chats are cut to the most recent part.
+
+> **NOTE:** Pollinations is not available. It accepts requests from a browser only after a bot check, which an app cannot complete.
 
 Below the API key, the dialog shows what kind of key the service needs and a **Get a key** link.
 

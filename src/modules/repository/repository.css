@@ -1,0 +1,88 @@
+.repository-count {
+  margin-bottom: var(--space-2);
+}
+
+.repository-table td {
+  vertical-align: top;
+}
+
+.repository-value {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.repository-text {
+  min-width: 240px;
+}
+
+.repository-text .repository-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.repository-line {
+  min-width: 140px;
+}
+
+.repository-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.repository-import-slot {
+  display: contents;
+}
+
+.repository-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.repository-input {
+  font-family: var(--font-mono);
+}
+
+/* On a phone each record is a small card: the field name above each value. */
+@media (max-width: 640px) {
+  .repository-table thead {
+    display: none;
+  }
+
+  .repository-table tr {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .repository-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .repository-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .repository-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .repository-table .cell-actions {
+    width: auto;
+  }
+}

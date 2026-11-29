@@ -44,7 +44,7 @@ const MESSAGES: Readonly<Record<ChatErrorType, string>> = {
   'remote-limit': 'The online API is rate limiting requests. Wait a moment and try again.',
   // Some APIs (Hugging Face) reject a bad key without CORS headers, so the browser sees only a failed request.
   'remote-network': 'The online API did not answer, or refused the request without saying why. Check the address, the API key, and its permissions. For a server on this device, allow this site as an origin.',
-  'remote-credits': 'The account for this online API has no credit left. Add credit, or choose another service.',
+  'remote-credits': 'This account has no credit for this model. Add credit, or choose another model or service. OpenRouter and Hugging Face mark their free models with "Free".',
   'remote-failed': 'The online API returned an error. Check the address and the model name.',
 };
 const WORKER_FAILED: ChatError = { type: 'chat', message: 'The chat engine stopped. Reload the page and try again.' };

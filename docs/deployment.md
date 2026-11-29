@@ -563,10 +563,11 @@ The default access is:
 | Timesheet | Every user. Each person sees only their own timesheet. Administrators see the timesheets of all users. | Every user |
 | Quotations | Administrators only | Administrators only |
 | Chat | Every user. Each person sees only their own chats, prompts, and settings. | Every user |
+| Repository manager | Every user. Each person sees only their own notes, nexuses, and vibrations. | Every user |
 
 AES Encryption, Base64, Text tools, Audio trimmer, On-device AI, and Docs need no sign-in and have no permissions.
 
-> **NOTE:** For Timesheet and Chat, the sync sends the records of all users to the devices of administrators. Timesheet shows them on purpose. The Chat page shows only the administrator's own chats, but the other users' chats are in that device's browser storage.
+> **NOTE:** For Timesheet, Chat, and Repository manager, the sync sends the records of all users to the devices of administrators. Timesheet shows them on purpose. The Chat and Repository manager pages show only the administrator's own records, but the records of the other users are in that device's browser storage.
 
 To give other people access to Quotations:
 
@@ -644,6 +645,7 @@ You can copy an existing Agile Report workbook (`.xlsx`) into your timesheet. Th
 | Change the Worker | In Terminal, type `npm run worker:deploy`. | The new Worker is online after some seconds. |
 | Add or change a tool that syncs | A change to `shared/access.ts` (for example a new tool or a new type of data) needs both: push the app (step 4.5) and type `npm run worker:deploy`. | The Worker accepts the new data. Until you deploy it, the new data stays on each device and does not sync. |
 | Update to the version with Chat | Push the app (step 4.5). Type `npm run worker:deploy`. | Chat syncs chats, prompts, and settings. Every user gets Chat by default (step 5.3). |
+| Update to the version with Repository manager | Push the app (step 4.5). Type `npm run worker:deploy`. | Repository manager syncs notes, nexuses, and vibrations. Every user gets it by default (step 5.3). Each user can import one time from a Repository Manager server. The server must allow requests from your **Website URL** (CORS). After the import, the **Import** button goes away on all the devices of that user. |
 | Use NVIDIA NIM or Ollama Cloud in Chat | Type `npm run worker:deploy`. | The Worker relays Chat requests to these two services, which do not accept browser requests. It accepts only signed-in users with Chat Edit permission, sends to those two fixed addresses only, and stores neither keys nor messages. Users add their own keys in Chat. |
 | Change the setup key | Do steps 3.6 and 3.7 (only `API_TOKEN`). | All users must sign in again, unless you use a separate session key. |
 | Use a separate session key (recommended) | Make a new value as in step 3.6. In the `worker` folder, type `npx wrangler@4.151.3 secret put SESSION_SECRET` and paste the value. | Sessions use this key, not the setup key. All users must sign in again one time. |
