@@ -1,0 +1,36 @@
+import type { ChatTurn } from './chat-data';
+
+export interface CachedModel {
+  readonly url: string;
+  readonly bytes: number;
+}
+
+export type ChatErrorType = 'download' | 'load' | 'oom' | 'inference' | 'storage';
+
+export type ChatTask =
+  | { readonly kind: 'list' }
+  | { readonly kind: 'remove'; readonly urls: readonly string[] }
+  | { readonly kind: 'load-urls'; readonly urls: readonly string[]; readonly nCtx: number; readonly bytes: number }
+  | { readonly kind: 'load-files'; readonly files: readonly File[]; readonly nCtx: number }
+  | { readonly kind: 'chat'; readonly turns: readonly ChatTurn[]; readonly temperature: number; readonly maxTokens: number }
+  | { readonly kind: 'stop' };
+
+export interface ChatRequest {
+  readonly id: number;
+  readonly task: ChatTask;
+}
+
+export type ChatReply =
+  | { readonly id: number; readonly type: 'progress'; readonly loaded: number; readonly total: number }
+  | { readonly id: number; readonly type: 'cached'; readonly models: readonly CachedModel[] }
+  | { readonly id: number; readonly type: 'token'; readonly text: string }
+  | { readonly id: number; readonly type: 'ok' }
+  | { readonly id: number; readonly type: 'aborted' }
+  | { readonly id: number; readonly type: 'failed'; readonly error: ChatErrorType };
+
+const REPLY_TYPES: readonly string[] = ['progress', 'cached', 'token', 'ok', 'aborted', 'failed'];
+
+export function isChatReply(value: unknown): value is ChatReply {
+  if (typeof value !== 'object' || value === null || !('id' in value) || !('type' in value)) return false;
+  return typeof value.id === 'number' && typeof value.type === 'string' && REPLY_TYPES.includes(value.type);
+}

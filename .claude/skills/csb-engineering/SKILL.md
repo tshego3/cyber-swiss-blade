@@ -9,7 +9,7 @@ These rules are mandatory for all feature work, bug fixes, and refactors.
 
 ## Platform Identity
 
-1. Stack: TypeScript, HTML, CSS, native browser APIs, built by Vite. No UI framework, no router library, no CSS framework, no runtime npm dependencies.
+1. Stack: TypeScript, HTML, CSS, native browser APIs, built by Vite. No UI framework, no router library, no CSS framework, no runtime npm dependencies except the approved AI module exception (Dependencies rule 4).
 2. Cyber Swiss Blade is a personal, offline-first toolkit. Each tool is a module (see `csb-modules`). It is derived from feeds-pwa's conventions with React/Mantine/Workbox/idb removed.
 3. Hosting: static PWA on GitHub Pages at `https://tshego3.github.io/cyber-swiss-blade/` and at the custom domain `https://blade.eoifilms.co.za/`. The build uses `base: './'` (relative URLs), so it works at any path; `npm run dev` keeps `/cyber-swiss-blade/`. Never hard-code the path. API: one Cloudflare Worker in `worker/`. Database: MongoDB Atlas M0. All free tier.
 
@@ -63,9 +63,10 @@ Worker: index.ts (HTTP, CORS, routing) -> auth.ts / admin.ts (sessions, users, r
 
 ## Dependencies and Licences
 
-1. Runtime dependencies: none. Implement natively first.
+1. Runtime dependencies: none, except the exception in rule 4. Implement natively first.
 2. A new package needs all of these: (a) it is impossible or unreasonable to build natively, (b) it uses the MIT licence, verified in its `package.json` and repository, (c) it is free with no paid tier needed, (d) it is maintained with no known CVEs, (e) the version is pinned exactly and at least two weeks old.
-3. `typescript` (Apache-2.0) is the only allowed non-MIT direct dependency. `npm run licenses` fails on any other.
+3. `typescript` (Apache-2.0) is the only allowed non-MIT build dependency. `npm run licenses` fails on any non-MIT direct dependency that is not in its `ALLOWED_EXCEPTIONS` list.
+4. Approved exception (2026-11-29): the AI module (`src/modules/ai/`) uses the Desert Ant Labs SDKs `@desert-ant-labs/{clear,emo,redact,uhm,voz}` (Desert Ant Labs Source-Available License; free up to 100k monthly active devices, paid above), `@litertjs/core` (Apache-2.0), `onnxruntime-web` (MIT), and `@wllama/wllama` (MIT, for the Chat tab). Desert Ant 6.0.0 was less than two weeks old when it was pinned. The SDKs send device licence events to `events.desertant.com`; they and wllama download weights from Hugging Face. Import the Desert Ant SDKs only from `src/modules/ai/models.worker.ts` and wllama only from `src/modules/ai/chat.worker.ts`, never on the main thread. Do not add other packages under this exception.
 4. Run Wrangler via `npx wrangler@<pinned>`; it is not a dependency.
 
 ## Change Management

@@ -1,0 +1,139 @@
+.ai-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.ai-note .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.ai-note a {
+  color: var(--accent-text);
+}
+
+.emoji-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.emoji-choices:empty {
+  display: none;
+}
+
+.emoji-choice {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 64px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color var(--duration) var(--ease),
+    background-color var(--duration) var(--ease);
+}
+
+.emoji-choice:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.emoji-glyph {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.emoji-score {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.ai-audio {
+  width: 100%;
+}
+
+.chat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: min(60vh, 640px);
+  min-height: 160px;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.chat-empty {
+  margin: auto;
+  font-size: var(--text-sm);
+}
+
+.chat-message {
+  display: grid;
+  gap: var(--space-2);
+  max-width: min(100%, 680px);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+.chat-user {
+  align-self: flex-end;
+  background: var(--accent-soft);
+}
+
+.chat-assistant {
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.chat-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-thinking summary,
+.chat-settings summary {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.chat-thinking .chat-text {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.chat-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0;
+}
+
+.chat-settings > .stack {
+  margin-top: var(--space-3);
+}

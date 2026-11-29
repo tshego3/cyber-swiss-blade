@@ -58,14 +58,14 @@ description: Data layer, sync protocol, accounts and permissions, Cloudflare Wor
 ## Service Worker and PWA
 
 1. `src/sw.ts` is a native classic-script service worker with no imports. The Vite `csb-precache` plugin prepends `CSB_MANIFEST` (version hash plus every emitted and public file).
-2. Install precaches everything. Navigation serves cached `index.html`. Other same-origin GETs are cache-first, matched by URL with `ignoreVary`. Cross-origin requests (the API) are not intercepted.
+2. Install precaches every file under 2 MB. Larger files (the AI runtimes) are listed in `CSB_MANIFEST.lazy` and cached on first use in `csb-lazy`, which outlives app versions and is pruned to the current list on activate. Navigation serves cached `index.html`. Other same-origin GETs are cache-first, matched by URL with `ignoreVary`. Cross-origin requests (the API) are not intercepted.
 3. Updates wait. `pwa.ts` shows a banner, and Reload posts `SKIP_WAITING` to `registration.waiting`, then reloads on `controllerchange`.
 4. The manifest uses `public/manifest.webmanifest`, standalone, with `id`/`scope`/`start_url` set to `./` (relative, so the app installs at any path) and SVG + PNG + maskable icons.
 5. Test offline with `npm run build && npm run preview`, then stop the server and reload.
 
 ## Security
 
-1. CSP is injected at build: `default-src 'self'`, `script-src 'self'`, and `style-src 'self'` (no inline). `theme-init.js` is an external script for that reason. The only exception is `style-src-attr 'unsafe-hashes'` with the hash of `text-overflow:inherit`, the style attribute that WebKit adds to every `<select>`. Never set a `style` attribute in app code.
+1. CSP is injected at build: `default-src 'self'`, `script-src 'self'`, `media-src 'self' blob:` (the AI audio players), and `style-src 'self'` (no inline). `theme-init.js` is an external script for that reason. The only exception is `style-src-attr 'unsafe-hashes'` with the hash of `text-overflow:inherit`, the style attribute that WebKit adds to every `<select>`. Never set a `style` attribute in app code. All WebAssembly runs in the AI module's workers (`models.worker.ts`, `chat.worker.ts`). A worker loaded from a URL does not get the page's meta CSP, so never compile WebAssembly or run a model SDK on the main thread. LiteRT.js is served from `./litert/<content hash>/` as ES modules (the `csb-litert-runtime` Vite plugin) because module workers have no `importScripts` and its default CDN is not ours.
 2. The server URL and the session token are stored only in IndexedDB `meta` on the user's device, never in source or `localStorage`. Passwords are never stored.
 3. AES: AES-256-GCM, PBKDF2-SHA256 at 600,000 iterations, a 16-byte random salt, and a 12-byte random IV per message. The header (magic `CSB1`, iterations, salt, IV) is authenticated as AAD. Never persist passwords or plaintext.
 4. Copy for Excel (`toTsv`) prefixes cells that start with `= + - @` with `'` to block formula injection. The `.xlsx` export writes inline strings, never formulas.

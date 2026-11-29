@@ -1,9 +1,10 @@
 import type { ToolModule } from '../core/types';
 import { aesModule } from './aes/module';
+import { aiModule } from './ai/module';
 import { base64Module } from './base64/module';
 import { docsModule } from './docs/module';
 import { textModule } from './text/module';
 import { quotationsModule } from './quotations/module';
 import { timesheetModule } from './timesheet/module';
 
-export const MODULES: readonly ToolModule[] = [timesheetModule, quotationsModule, aesModule, base64Module, textModule, docsModule];
+export const MODULES: readonly ToolModule[] = [timesheetModule, quotationsModule, aesModule, base64Module, textModule, aiModule, docsModule];

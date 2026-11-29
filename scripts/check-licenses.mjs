@@ -1,8 +1,17 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Build tools that are not MIT but are explicitly allowed (never shipped to the browser). */
-const ALLOWED_EXCEPTIONS = new Map([['typescript', 'Apache-2.0: the TypeScript compiler, required by the project brief']]);
+/** Packages that are not MIT but are explicitly allowed. */
+const DESERT_ANT = 'Desert Ant Labs Source-Available License: approved exception for the AI module (free tier up to 100k monthly active devices)';
+const ALLOWED_EXCEPTIONS = new Map([
+  ['typescript', 'Apache-2.0: the TypeScript compiler, required by the project brief (never shipped to the browser)'],
+  ['@desert-ant-labs/clear', DESERT_ANT],
+  ['@desert-ant-labs/emo', DESERT_ANT],
+  ['@desert-ant-labs/redact', DESERT_ANT],
+  ['@desert-ant-labs/uhm', DESERT_ANT],
+  ['@desert-ant-labs/voz', DESERT_ANT],
+  ['@litertjs/core', 'Apache-2.0: LiteRT.js runtime required by the Desert Ant SDKs (approved exception)'],
+]);
 
 /** @param {string} directory @returns {string[]} */
 function packageDirectories(directory) {
@@ -35,7 +44,7 @@ for (const name of direct) {
   failed ||= !ok;
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}: ${license}${exception ? ` (${exception})` : ''}`);
 }
-console.log('\nAll installed packages by licence (dev tooling only):');
+console.log('\nAll installed packages by licence:');
 for (const [license, names] of [...byLicense].sort((a, b) => b[1].length - a[1].length)) {
   console.log(`  ${license}: ${names.length}${license === 'MIT' ? '' : ` -> ${names.join(', ')}`}`);
 }

@@ -22,5 +22,15 @@
     "typescript-eslint": "8.60.1",
     "vite": "8.0.16",
     "vitest": "4.1.8"
+  },
+  "dependencies": {
+    "@desert-ant-labs/clear": "6.0.0",
+    "@desert-ant-labs/emo": "6.0.0",
+    "@desert-ant-labs/redact": "6.0.0",
+    "@desert-ant-labs/uhm": "6.0.0",
+    "@desert-ant-labs/voz": "6.0.0",
+    "@litertjs/core": "2.6.0",
+    "@wllama/wllama": "3.6.0",
+    "onnxruntime-web": "1.31.1"
   }
 }
