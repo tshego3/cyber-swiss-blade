@@ -31,7 +31,7 @@ Worker: index.ts (HTTP, CORS, routing) -> auth.ts / admin.ts (sessions, users, r
 | Layer | Responsibility | Location |
 | --- | --- | --- |
 | Shared | Sync protocol types and guards, byte helpers | `shared/` |
-| Core | Shell, router, DB, repository, sync engine, UI kit, theme, PWA | `src/core/` |
+| Core | Shell, router, DB, repository, sync engine, UI kit, media dock, theme, PWA | `src/core/` |
 | Module data | Repositories, pure calculations, validation shapes | `src/modules/<id>/data.ts`, `types.ts` |
 | Module views | DOM rendering and event wiring | `src/modules/<id>/*-view.ts`, `view.ts` |
 | Styles | Tokens, base components, shell; module CSS beside its view | `src/styles/`, `src/modules/<id>/*.css` |

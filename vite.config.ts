@@ -41,6 +41,8 @@ const CONTENT_SECURITY_POLICY = [
   "style-src-attr 'unsafe-hashes' 'sha256-3oFxofzq3N//6J8H86e9ul4WT2OkJrtonB66gn/TLJw='",
   ["img-src 'self' data: blob:", ...docsImageOrigins()].join(' '),
   "media-src 'self' blob:",
+  // The Vibrations playlist plays in the YouTube player (privacy-enhanced mode).
+  "frame-src https://www.youtube-nocookie.com",
   "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
   "object-src 'none'",
   "base-uri 'self'",

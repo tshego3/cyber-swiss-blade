@@ -61,7 +61,7 @@ The keys are different on each system. This guide uses the Windows names. Use th
 
 ## Values that you will collect
 
-You save eight values during this guide. Save each value in a password manager. Use the name in the first column. The steps use the same names.
+You save eight values during this guide, and a ninth value if you set up the Vibrations playlist (step 5.8). Save each value in a password manager. Use the name in the first column. The steps use the same names.
 
 > **WARNING:** These values give access to your data. Do not put them in the code. Do not send them in chat or email.
 
@@ -77,6 +77,7 @@ The examples in this guide use the GitHub username `jsmith`. Use your own values
 | **Website URL** | `https://jsmith.github.io/cyber-swiss-blade/` | 4.6 |
 | **Admin username** | `admin` | 5.1 |
 | **Admin password** | At least 10 characters | 5.1 |
+| **YouTube key** (optional) | `AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q` | 5.8 |
 
 ---
 
@@ -635,6 +636,67 @@ You can copy an existing Agile Report workbook (`.xlsx`) into your timesheet. Th
 
 > **NOTE:** Older versions of the app saved the timesheet in `timesheet_projects` and `timesheet_entries`. The new app does not use them. To delete them, open **Browse Collections** (step 5.6). Point to each collection and click the **trash** icon.
 
+
+### 5.8 Set up the Vibrations playlist (optional)
+
+The **Vibrations** tab of Repository manager plays your tracks as a YouTube playlist. The app finds each track on YouTube one time with a **YouTube key**. Each user makes and adds their own key. The key is free, and Google asks for no payment card.
+
+You need a Google account. To keep your personal account out of it, make a separate Google account for the key.
+
+**Make a Google Cloud project**
+
+1. Open `https://console.cloud.google.com` and sign in with your Google account.
+   **Result:** The Google Cloud console opens. If it asks you to accept the terms, read them and click **Agree and continue**.
+2. At the top of the page, click the project list. Some screens show **Select a project**.
+3. Click **New project**.
+4. In **Project name**, type `cyber-swiss-blade`. Click **Create**.
+   **Result:** A message shows when the project is ready. This takes some seconds.
+5. Click the project list again. Click `cyber-swiss-blade`.
+   **Result:** The top of the page shows `cyber-swiss-blade`.
+
+**Turn on the YouTube Data API**
+
+6. Open `https://console.cloud.google.com/apis/library/youtube.googleapis.com`.
+   **Result:** The **YouTube Data API v3** page opens.
+7. Click **Enable**.
+   **Result:** The API page opens, with **API enabled** or a **Disable API** button.
+
+**Make the key**
+
+8. In the left menu, click **Credentials**. Some screens show **APIs & Services**, then **Credentials**.
+9. Click **Create credentials**, then **API key**.
+10. If Google asks **What data will you be accessing?**, select **Public data**. Click **Next**.
+    Do not select **User data**. It makes an OAuth client, not a key.
+    **Result:** A window shows your new key. It starts with `AIza`.
+11. Copy the key. Save it as **YouTube key** in your password manager.
+
+**Limit the key to your website**
+
+12. In the window, click **Edit API key**. Or, on the **Credentials** page, under **API keys**, click the name of the key.
+13. Under **Application restrictions**, select **Websites**.
+14. Click **Add**. Type your **Website URL** with `*` at the end, for example `https://jsmith.github.io/*`. Click **Done**.
+15. If you use your own domain (step 4.7), click **Add** again. Type it with `/*` at the end, for example `https://blade.example.com/*`. Click **Done**.
+16. Under **API restrictions**, select **Restrict key**. In the list, select **YouTube Data API v3**. Click **OK**.
+17. Click **Save**.
+    **Result:** A message shows that the key is saved. A new key or a new limit can need 5 minutes before it works.
+
+**Add the key to the app**
+
+18. Open your **Website URL** and sign in.
+19. Go to **Repository manager**, then the **Vibrations** tab.
+20. Click **YouTube key**. Paste your **YouTube key**. Click **Save**.
+    **Result:** The key syncs to all your devices. You add it one time.
+21. Click **Play**.
+    **Result:** The app shows "Finding tracks on YouTube". Then a player opens at the bottom right of the screen and plays your tracks.
+
+| Limit | Details |
+| --- | --- |
+| Free searches | Google gives each project 10,000 units each day. One search uses 100 units, so the app can find about 100 new tracks each day. The app does not search again for a track that it found before. The units start again at midnight, Pacific Time. |
+| Playlist size | The player takes 50 tracks at a time. |
+| Privacy | Google sees each search under your project. YouTube sees the videos that you play and your IP address. The player uses the privacy-enhanced mode, so the videos do not go into your YouTube history. Administrators get the records of all users through sync, so they get each user's key too. |
+
+> **NOTE:** The Vibrations playlist uses no new data type, so it needs no `npm run worker:deploy`. Push the app (step 4.5) and the new version works.
+
 ---
 
 ## Part 6: Make changes later
@@ -646,6 +708,8 @@ You can copy an existing Agile Report workbook (`.xlsx`) into your timesheet. Th
 | Add or change a tool that syncs | A change to `shared/access.ts` (for example a new tool or a new type of data) needs both: push the app (step 4.5) and type `npm run worker:deploy`. | The Worker accepts the new data. Until you deploy it, the new data stays on each device and does not sync. |
 | Update to the version with Chat | Push the app (step 4.5). Type `npm run worker:deploy`. | Chat syncs chats, prompts, and settings. Every user gets Chat by default (step 5.3). |
 | Update to the version with Repository manager | Push the app (step 4.5). Type `npm run worker:deploy`. | Repository manager syncs notes, nexuses, and vibrations. Every user gets it by default (step 5.3). Each user can import one time from a Repository Manager server. The server must allow requests from your **Website URL** (CORS). After the import, the **Import** button goes away on all the devices of that user. |
+| Update to the version with the Vibrations playlist | Push the app (step 4.5). You do not need `npm run worker:deploy`. Then do step 5.8. | Vibrations plays your tracks in a mini player that stays open between tools. The YouTube key and the match of each track sync in the existing Repository manager data. |
+| Change the YouTube key | Make a new key (step 5.8, steps 8 to 17). In **Vibrations**, click **YouTube key**, paste the new key, and click **Save**. To remove the key, clear the field and click **Save**. | All your devices use the new key. |
 | Use NVIDIA NIM or Ollama Cloud in Chat | Type `npm run worker:deploy`. | The Worker relays Chat requests to these two services, which do not accept browser requests. It accepts only signed-in users with Chat Edit permission, sends to those two fixed addresses only, and stores neither keys nor messages. Users add their own keys in Chat. |
 | Change the setup key | Do steps 3.6 and 3.7 (only `API_TOKEN`). | All users must sign in again, unless you use a separate session key. |
 | Use a separate session key (recommended) | Make a new value as in step 3.6. In the `worker` folder, type `npx wrangler@4.151.3 secret put SESSION_SECRET` and paste the value. | Sessions use this key, not the setup key. All users must sign in again one time. |
@@ -698,6 +762,11 @@ The Worker log tells you why sync failed.
 | The browser does not show an install option. | Open your **Website URL**. The address must start with `https://`. |
 | Chats do not show on your other devices. | The Worker does not know Chat yet. Type `npm run worker:deploy` (Part 6). |
 | Chat shows "The online API could not be reached." with Ollama or LM Studio. | The local server must allow your website. For Ollama, set `OLLAMA_ORIGINS` to your **Website URL** (and your own domain), for example `https://jsmith.github.io`, then restart Ollama. For LM Studio, turn on CORS in the server settings. |
+| Vibrations shows "YouTube did not accept the key." | The key is wrong or deleted. Copy it again from **Credentials** (step 5.8, step 12), or make a new key. |
+| Vibrations shows "YouTube refused the search." | The 10,000 free units of the day are used up, or the key does not allow your website or the YouTube Data API. Wait until the next day, or do steps 13 to 17 of 5.8 again. Check that the website address ends with `/*`. |
+| Vibrations shows "Add a YouTube key to find the tracks on YouTube." | Do step 5.8, steps 18 to 20. |
+| The Vibrations player does not start the first track. | The browser blocks sound that starts without a click, mostly on iPhone and iPad. Click play in the player one time. |
+| The Vibrations player shows "Video unavailable". | The owner removed the video or blocked it in your country. Click **Next** in the player. |
 | A Chat model is slow in Safari. | Safari cannot run the faster 64-bit build, so Chat uses the 32-bit compat build. Use a smaller model, or Chrome or Edge. |
 | The **Actions** run takes longer than before, or the upload is large. | The AI tools add about 300 MB of runtime files. GitHub Pages allows 1 GB for each site and 100 MB for each file, so this is normal. |
 

@@ -70,8 +70,13 @@ export function ownedBy<T extends { readonly ownerId?: string }>(items: readonly
   return items.filter((item) => item.ownerId === undefined || item.ownerId === userId);
 }
 
-export function newestFirst<T extends { readonly updatedAt: string }>(items: readonly T[]): T[] {
-  return [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+// listedAt keeps the place of a record in the list. Tracks that got a YouTube match in an older version have it.
+export function listedAt(item: { readonly updatedAt: string; readonly listedAt?: string }): string {
+  return item.listedAt || item.updatedAt;
+}
+
+export function newestFirst<T extends { readonly updatedAt: string; readonly listedAt?: string }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => listedAt(b).localeCompare(listedAt(a)));
 }
 
 export function matchesSearch(record: TextRecord, spec: KindSpec, search: string): boolean {

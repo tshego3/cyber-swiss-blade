@@ -4,6 +4,15 @@ export const REPOSITORY_COLLECTIONS = {
   vibrations: 'repository_vibrations',
 } as const;
 
+// The YouTube video of a vibration. It is kept on the track record (videoId, videoTitle, videoQuery),
+// so it syncs with the track. A search that found nothing has an empty videoId.
+export interface VibrationMatch {
+  readonly videoId: string;
+  readonly title: string;
+  // The search text the match came from. If the track or artist changes, the app searches again.
+  readonly query: string;
+}
+
 // One record for each user: the import from a Repository Manager server is done.
 export const IMPORT_COLLECTION = 'repository_imports';
 

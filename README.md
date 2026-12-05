@@ -6,14 +6,14 @@ Cyber Swiss Blade is a set of developer tools in one app. You can install it on 
 | --- | --- | --- |
 | Timesheet | Your weekly Agile Report. You log work items, meetings, notes, and leave per day. The app merges each day into one report row and exports the year to Excel. | On the device. It syncs to MongoDB. Each person sees only their own timesheet. |
 | Quotations | Quotes, deposit invoices, final invoices, payments, clients, and a service catalogue. You can print each document to PDF. | On the device. It syncs to MongoDB. Shared by the people who have access. |
-| Repository manager | Notes, nexuses (links with their raw text), and vibrations (tracks with the artist and the album). Search, copy, add, edit, and delete. Imports the records of a Repository Manager server one time. After that, the Import button goes away. | On the device. It syncs to MongoDB. Each person sees only their own records. |
+| Repository manager | Notes, nexuses (links with their raw text), and vibrations (tracks with the artist and the album). Search, copy, add, edit, and delete. Plays vibrations as a YouTube playlist in a mini player that stays open between tools, and marks the track that plays. Imports the records of a Repository Manager server one time. After that, the Import button goes away. | On the device. It syncs to MongoDB. Each person sees only their own records. The YouTube key and the YouTube match of each track sync too. YouTube sees the videos that you play. |
 | AES Encryption | Encrypts and decrypts files and text with a password. Files use the app format (`.csb`) or AES Crypt version 2 (`.aes`), which AES Crypt, pyAesCrypt, and the earlier JS AES File Encryption tool can also open. | On the device only. |
 | Base64 | Changes text and files to Base64, and back. A link such as `#/base64?token=<Base64>` opens the decoded value. An old `?token=<Base64>` link also works when its address points to this app. | On the device only. |
 | Text tools | Joins multi-line text into one line with a space, a comma, or no separator. Counts characters (spaces and line breaks included), words, lines, UTF-8 bytes, and the JavaScript length. | On the device only. |
 | Audio trimmer | Cuts an audio file between two markers, with a waveform and a preview. WAV files are cut without re-encoding. Other formats are saved as 16-bit WAV. | On the device only. |
 | Chat | Chats with a GGUF model that runs in the browser (wllama), or with an OpenAI-compatible online API. Searches Hugging Face for models. Reads text, PDF, image, and video attachments. Shows formatted replies. Saves prompts. | Chats, prompts, and settings sync to MongoDB. Each person sees only their own. Models stay in browser storage. Attachment contents and API keys stay on the device. |
 | On-device AI | Redacts personal data, suggests emoji, transcribes speech, finds filler words, and cleans up speech audio, with the Desert Ant Labs models. | On the device only. Models stay in the browser cache. |
-| Docs | Guides, cheat sheets, and code samples, with search, page navigation, and code highlighting. | In the app files. The text works offline. Images in some articles load from the web. |
+| Docs | Guides, cheat sheets, and code samples, with full-text search, page navigation, and code highlighting. | In the app files. The text works offline. Images in some articles load from the web. |
 
 ## Start here
 
@@ -61,7 +61,7 @@ The Worker has one more job: it relays Chat requests to NVIDIA NIM and Ollama Cl
 
 | Folder | What it contains |
 | --- | --- |
-| `src/core/` | The shared parts: layout, router, local database, sync, screen parts, and theme. Also the Markdown renderer (`markdown/`, used by Docs and Chat), HTTP for outside APIs (`http.ts`), and WAV encoding (`wav.ts`). |
+| `src/core/` | The shared parts: layout, router, local database, sync, screen parts, and theme. Also the Markdown renderer (`markdown/`, used by Docs and Chat), HTTP for outside APIs (`http.ts`), WAV encoding (`wav.ts`), and the media dock (`dock.ts`, the mini player). |
 | `src/modules/<tool>/` | One tool. `module.ts` describes it. `view.ts` loads only when you open the tool. |
 | `src/styles/` | Colours, fonts, spacing, and layout. |
 | `shared/` | Code that the app and the Worker both use. |

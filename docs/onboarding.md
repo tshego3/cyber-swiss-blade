@@ -92,6 +92,8 @@ You do not need a MongoDB or Cloudflare account for this part.
 | `src/core/http.ts` | Calls to outside APIs (Hugging Face, online model APIs), with timeouts, typed errors, and streamed replies. |
 | `src/core/markdown/` | The Markdown parser and renderer for Docs and Chat. It makes DOM elements, never HTML strings. For model output, it shows images as links and opens links in a new tab. |
 | `src/core/wav.ts` | WAV encoding, for the Clear tool and the Audio trimmer. |
+| `src/core/dock.ts` | The media dock: a mini player at the bottom of the screen that stays open between tools. Vibrations plays its YouTube playlist in it. |
+| `src/core/once.ts` | `onceAsync()`: runs a load one time and shares the result. A failed load runs again at the next call. |
 | `src/core/session.ts` | Sign-in, the cached session, and the permission checks `canView()` and `canEdit()`. |
 | `src/core/auth-view.ts`, `admin-view.ts` | The sign-in screen, and the Administration screen for users, roles, and permissions. |
 | `shared/access.ts` | The list of restricted tools, their collections, and the default roles. The app and the Worker both read it. |
@@ -260,6 +262,24 @@ You need your **Connection string** from step 2.6 of the [Deployment Guide](depl
 > **WARNING:** Git ignores the file `.dev.vars`. Do not rename it. Do not put its values in another file.
 
 The Worker log shows in the Terminal window where the Worker runs.
+
+### 7.1 Try the Vibrations playlist on your computer
+
+The playlist needs the Worker (Part 7), an account, and a **YouTube key**. Step 5.8 of the [Deployment Guide](deployment.md#58-set-up-the-vibrations-playlist-optional) shows how to make the key.
+
+1. In Google Cloud, open the key (step 5.8, step 12 of the Deployment Guide).
+2. Under **Application restrictions**, click **Add**. Type `http://localhost:5173/*`. Click **Done**.
+3. Click **Add** again. Type `http://localhost:4173/*`. Click **Done**. This is the port of `npm run preview`.
+4. Click **Save**. Wait 5 minutes.
+5. Start the app with `npm run dev`. Sign in with the local Worker.
+6. Open `http://localhost:5173/cyber-swiss-blade/#/repository/vibrations`. Add a track, or import your tracks.
+7. Click **YouTube key**. Paste the key. Click **Save**.
+8. Click **Play**.
+   **Result:** The player opens at the bottom right and plays the track. Go to another tool: the music plays on.
+
+> **NOTE:** `npm run dev` has no Content Security Policy. The build adds it (`vite.config.ts`). To test the policy with the player, run `npm run build` and `npm run preview`, then open `http://localhost:4173/`. The policy must allow `frame-src https://www.youtube-nocookie.com`.
+
+> **NOTE:** The playlist stores data in the existing collections `repository_vibrations` (a match record for each track) and `repository_imports` (the YouTube key). It needs no change to the Worker.
 
 ---
 

@@ -44,6 +44,8 @@ The look is calm and editorial: paper-like warm neutrals, monochrome primary and
 
 `button`, `field`, `selectControl`, `segmented`, `moduleHeader`/`pageHeader`, `tabs`, `loadingState`/`errorState`/`emptyState`, `openFormDialog`, `confirmAction`, `toast`, `dropZone`, `downloadBlob`, `copyToClipboard`. Tables use `.card.table-card` around `table.data-table`, with `.cell-title`, `.cell-meta`, `.cell-actions`, and `.cell-center`. Icons come from `icon(name)` in `src/core/icons.ts`. These are hand-drawn 24px stroke paths. Add new paths there; do not import icon packages.
 
+Media dock (`src/core/dock.ts`): `openDock`, `setDockStatus`, `closeDock`, `dockState`, `onDockChange`. A fixed player at the bottom right (z-index 25, under the nav drawer, over the top bar) that stays open between tools. Sizes: mini (200 px frame) and large (16:9, up to 640 px wide). YouTube needs a player of at least 200 x 200 px, so never make the frame smaller or hide it. While it is open, `:root[data-dock]` adds bottom padding to `.main` and lifts the toasts and the update banner. It closes on sign-out and on a change of user.
+
 ## Interaction
 
 1. Transitions use `var(--duration)` (160ms) and `var(--ease)`. Hover changes background or border only; cards lift by 2px.

@@ -88,7 +88,7 @@ export function sortEntries(entries: readonly ArticleEntry[]): ArticleEntry[] {
   return [...entries].sort((a, b) => rank(a.category) - rank(b.category) || a.order - b.order || a.title.localeCompare(b.title));
 }
 
-function tokens(text: string): string[] {
+export function queryTerms(text: string): string[] {
   return text.toLowerCase().split(/[^\p{L}\p{N}#+.]+/u).filter(Boolean);
 }
 
@@ -99,7 +99,7 @@ export interface SearchHit {
 }
 
 export function searchEntries(entries: readonly ArticleEntry[], query: string, limit = 40): SearchHit[] {
-  const terms = tokens(query);
+  const terms = queryTerms(query);
   if (terms.length === 0) return [];
   const hits: SearchHit[] = [];
   for (const entry of entries) {

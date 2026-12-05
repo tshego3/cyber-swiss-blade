@@ -1,5 +1,6 @@
 import './repository.css';
 import { listRecords, onDataChange } from '../../core/db';
+import { dockState, onDockChange } from '../../core/dock';
 import { el, replaceChildren } from '../../core/dom';
 import { getJson, isHttpError } from '../../core/http';
 import type { Entity } from '../../core/repository';
@@ -38,8 +39,9 @@ import {
   recordTitle,
   validateRecord,
 } from './data';
-import { IMPORT_COLLECTION, REPOSITORY_COLLECTIONS, REPOSITORY_KINDS, type RepositoryKind, type TextRecord } from './types';
-
+import { createPlayer } from './player';
+import { loadMatches, removeMatch, saveMatch } from './playlist';
+import { IMPORT_COLLECTION, REPOSITORY_COLLECTIONS, REPOSITORY_KINDS, type RepositoryKind, type TextRecord, type VibrationMatch } from './types';
 
 interface ListState {
   readonly records: readonly Entity<TextRecord>[];
@@ -57,11 +59,14 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   let search = '';
   let page = 0;
   let imported = true;
-  // During an import each saved record fires a data change. The list loads one time at the end instead.
-  let importing = false;
+  // During an import or a YouTube search each saved record fires a data change. The list loads one time at the end instead.
+  let batches = 0;
   let loadTicket = 0;
   const dialogs = new Set<HTMLDialogElement>();
   const results = el('div');
+  const isVibrations = kind === 'vibrations';
+  // The YouTube match of each track, by track ID. Only Vibrations uses it.
+  let videoMatches: ReadonlyMap<string, VibrationMatch> = new Map();
 
   const track = (dialog: HTMLDialogElement): void => {
     dialogs.add(dialog);
@@ -72,16 +77,22 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
     // A slow load that ends after a newer one must not replace the newer list.
     const ticket = ++loadTicket;
     let next: ListState;
+    let matches = videoMatches;
     try {
-      next = { records: newestFirst(ownedBy(await repository.list(), userId)), isLoading: false, errorMessage: null };
+      const [records, loaded] = await Promise.all([repository.list(), isVibrations ? loadMatches(userId) : Promise.resolve(videoMatches)]);
+      next = { records: newestFirst(ownedBy(records, userId)), isLoading: false, errorMessage: null };
+      matches = loaded;
     } catch (error) {
       console.error('Repository failed to load', error);
       next = { ...state, isLoading: false, errorMessage: `Unable to load ${spec.label.toLowerCase()}.` };
     }
     if (ticket !== loadTicket) return;
     state = next;
+    videoMatches = matches;
     render();
   };
+
+  const shownRecords = (): Entity<TextRecord>[] => state.records.filter((record) => matchesSearch(record, spec, search));
 
   const render = (): void => {
     if (state.isLoading) return replaceChildren(results, [loadingState(`Loading ${spec.label.toLowerCase()}`)]);
@@ -95,7 +106,7 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
         }),
       ]);
     }
-    const shown = state.records.filter((record) => matchesSearch(record, spec, search));
+    const shown = shownRecords();
     if (shown.length === 0) return replaceChildren(results, [el('p', { class: 'muted', text: `No ${spec.label.toLowerCase()} match "${search.trim()}".` })]);
     const current = pageOf(shown, page);
     page = current.index;
@@ -110,6 +121,22 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
       ]),
       current.count > 1 && pager(current.index, current.count),
     ]);
+    markPlaying();
+  };
+
+  // Marks the track that plays in the dock. It changes only the rows, so focus stays where it is.
+  const markPlaying = (): void => {
+    if (!isVibrations) return;
+    const { current, playing } = dockState();
+    for (const row of results.querySelectorAll<HTMLTableRowElement>('tr[aria-current]')) {
+      row.removeAttribute('aria-current');
+      row.querySelector('.repository-now')?.remove();
+    }
+    if (!current) return;
+    const row = results.querySelector<HTMLTableRowElement>(`tr[data-id="${CSS.escape(current)}"]`);
+    if (!row) return;
+    row.setAttribute('aria-current', 'true');
+    row.querySelector('td')?.prepend(nowBadge(playing));
   };
 
   const goTo = (next: number): void => {
@@ -127,10 +154,11 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
 
   const recordRow = (record: Entity<TextRecord>): HTMLTableRowElement => {
     const title = recordTitle(record, spec) || spec.singular;
-    return el('tr', {}, [
+    return el('tr', { attrs: { 'data-id': record.id } }, [
       ...spec.fields.map((item) => el('td', { class: item.multiline ? 'repository-text' : 'repository-line', attrs: { 'data-label': item.label } }, [el('span', { class: 'repository-value', text: record[item.key] ?? '' })])),
       el('td', { class: 'cell-actions' }, [
         el('div', { class: 'row repository-actions' }, [
+          isVibrations && button({ label: `Play from ${title}`, icon: 'play', iconOnly: true, variant: 'ghost', onClick: () => playFrom(record.id) }),
           button({ label: `Copy ${title}`, icon: 'copy', iconOnly: true, variant: 'ghost', onClick: () => void copyRecord(record) }),
           context.canEdit && button({ label: `Edit ${title}`, icon: 'edit', iconOnly: true, variant: 'ghost', onClick: () => openEditor(record) }),
           context.canEdit && button({ label: `Delete ${title}`, icon: 'trash', iconOnly: true, variant: 'ghost', onClick: () => void remove(record, title) }),
@@ -152,6 +180,7 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
     if (!(await confirmAction(`Delete ${spec.singular}`, `Delete "${title}"? This removes it from all your devices.`, 'Delete'))) return;
     try {
       await repository.remove(record.id);
+      if (isVibrations) await removeMatch(record.id);
     } catch (error) {
       console.error('Delete failed', error);
       toast(`Unable to delete the ${spec.singular}. Please try again.`, 'error');
@@ -191,6 +220,43 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
     }));
   };
 
+  // A user who can only view keeps new matches on this page: the sync server would refuse them.
+  const player = isVibrations
+    ? createPlayer({
+        userId,
+        canEdit: context.canEdit,
+        matchFor: (id) => videoMatches.get(id),
+        remember: async (id, match) => {
+          if (!context.canEdit) return;
+          try {
+            await saveMatch(id, match);
+          } catch (error) {
+            console.error('Video match save failed', error);
+          }
+        },
+        onSearch: (running) => {
+          batches += running ? 1 : -1;
+          // A search stopped by leaving the page must not reload a list that is gone.
+          if (!running && batches === 0 && results.isConnected) void load();
+        },
+        track,
+      })
+    : null;
+  const play = (shuffle: boolean): void => {
+    const shown = shownRecords();
+    if (shown.length === 0) {
+      toast('There are no tracks to play.', 'info');
+      return;
+    }
+    player?.play(shown, shuffle);
+  };
+  // Plays the track, then the tracks below it in the list.
+  const playFrom = (id: string): void => {
+    const shown = shownRecords();
+    const start = shown.findIndex((record) => record.id === id);
+    if (start >= 0) player?.play(shown.slice(start), false);
+  };
+
   const searchInput = el('input', { class: 'input', attrs: { type: 'search', placeholder: `Search ${spec.label.toLowerCase()}`, 'aria-label': `Search ${spec.label.toLowerCase()}`, autocomplete: 'off' } });
   searchInput.addEventListener('input', () => {
     search = searchInput.value;
@@ -207,34 +273,50 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   };
   const importHooks: ImportHooks = {
     track,
-    start: () => (importing = true),
+    start: () => (batches += 1),
     end: () => {
-      importing = false;
-      void load();
+      batches -= 1;
+      if (batches === 0) void load();
     },
   };
   const actions = context.canEdit ? [importSlot, button({ label: `New ${spec.singular}`, icon: 'plus', variant: 'primary', onClick: () => openEditor() })] : [];
   root.append(
     moduleHeader(
-      { title: 'Repository manager', subtitle: 'Notes, links, and tracks. Only you can see them.', actions },
+      { title: 'Repository manager', subtitle: isVibrations ? 'Your tracks. Play them from YouTube. Only you can see them.' : 'Notes, links, and tracks. Only you can see them.', actions },
       'Repository sections',
       REPOSITORY_KINDS.map((item) => ({ label: KIND_SPECS[item].label, href: item === 'notes' ? '#/repository' : `#/repository/${item}`, active: item === kind })),
     ),
-    el('div', { class: 'toolbar' }, [searchInput]),
+    el('div', { class: 'toolbar' }, [
+      searchInput,
+      player && button({ label: 'Play', icon: 'play', variant: 'secondary', onClick: () => play(false) }),
+      player && button({ label: 'Shuffle', icon: 'swap', variant: 'secondary', onClick: () => play(true) }),
+      player && button({ label: 'YouTube key', icon: 'settings', variant: 'ghost', onClick: () => player.openKey() }),
+    ]),
+    ...(player ? [player.element] : []),
     results,
   );
   render();
   void load();
   void refreshImport();
   const stop = onDataChange((collection) => {
-    if (collection === REPOSITORY_COLLECTIONS[kind] && !importing) void load();
+    if (collection === REPOSITORY_COLLECTIONS[kind] && batches === 0) void load();
     if (collection === IMPORT_COLLECTION) void refreshImport();
   });
+  const stopDock = onDockChange(markPlaying);
   return () => {
     stop();
+    stopDock();
+    player?.dispose();
     for (const dialog of dialogs) dialog.close();
     root.replaceChildren();
   };
+}
+
+function nowBadge(playing: boolean): HTMLElement {
+  return el('span', { class: 'repository-now', attrs: { 'data-state': playing ? 'playing' : 'paused' } }, [
+    el('span', { class: 'repository-eq', attrs: { 'aria-hidden': 'true' } }, [el('i'), el('i'), el('i')]),
+    el('span', { text: playing ? 'Now playing' : 'Paused' }),
+  ]);
 }
 
 interface ImportHooks {
