@@ -7,6 +7,7 @@
 
 import * as ort from 'onnxruntime-web/webgpu';
 import { parseBundle, parseNpy, prepareText, SAMPLE_RATE, MAX_VOICE_SECONDS, splitText, type Bundle, type StateEntry } from './pocket-text';
+import { fetchCached as fetchModelFile } from './model-files';
 import { createTokenizer, parseModel, type Tokenizer } from './sentencepiece';
 
 
@@ -80,43 +81,8 @@ function floats(tensor: ort.Tensor): Float32Array {
   return tensor.data;
 }
 
-async function fetchCached(file: string, onBytes: (bytes: number) => void): Promise<Uint8Array> {
-  const url = `${BUNDLE_URL}${file}`;
-  const cache = await caches.open(CACHE_NAME).catch((error: unknown) => {
-    console.warn('The voice model cache is not available', error);
-    return null;
-  });
-  const cached = await cache?.match(url);
-  if (cached) {
-    const bytes = new Uint8Array(await cached.arrayBuffer());
-    onBytes(bytes.length);
-    return bytes;
-  }
-  const response = await fetch(url, { signal: AbortSignal.timeout(10 * 60_000) });
-  if (!response.ok || !response.body) throw LOAD_FAILED;
-  const reader = response.body.getReader();
-  const parts: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    total += value.length;
-    onBytes(value.length);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const part of parts) {
-    bytes.set(part, offset);
-    offset += part.length;
-  }
-  // A full or blocked cache (quota, private browsing) must not fail a download that worked: the next run downloads again.
-  try {
-    await cache?.put(url, new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream' } }));
-  } catch (error) {
-    console.warn(`Voice model file ${file} was not cached`, error);
-  }
-  return bytes;
+function fetchCached(file: string, onBytes: (bytes: number) => void): Promise<Uint8Array<ArrayBuffer>> {
+  return fetchModelFile(`${BUNDLE_URL}${file}`, CACHE_NAME, onBytes);
 }
 
 export async function loadEngine(onProgress: (fraction: number) => void): Promise<Engine> {

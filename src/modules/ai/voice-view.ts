@@ -9,7 +9,17 @@ import { MAX_TEXT_CHARS, MAX_VOICE_SECONDS, SAMPLE_RATE } from './pocket-text';
 import { createVoiceClient, type VoiceProgress } from './voice-client';
 
 const MIN_VOICE_SECONDS = 2;
-const NO_MICROPHONE: ToolError = { type: 'no-microphone', message: 'The browser did not allow the microphone. Allow it in the site settings, or use an audio file.' };
+const MICROPHONE_BLOCKED: ToolError = { type: 'no-microphone', message: 'The browser did not allow the microphone. Allow it in the site settings, or use an audio file.' };
+const MICROPHONE_MISSING: ToolError = { type: 'no-microphone', message: 'No microphone was found. Connect one, or use an audio file.' };
+const MICROPHONE_BUSY: ToolError = { type: 'no-microphone', message: 'The microphone is in use by another app, or could not start. Close the other app, or use an audio file.' };
+
+// getUserMedia errors (DOMException names) as messages the user can act on.
+export function microphoneError(error: unknown): ToolError {
+  const name = typeof error === 'object' && error !== null && 'name' in error ? error.name : '';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return MICROPHONE_MISSING;
+  if (name === 'NotReadableError' || name === 'AbortError') return MICROPHONE_BUSY;
+  return MICROPHONE_BLOCKED;
+}
 const MODEL_URL = 'https://huggingface.co/kyutai/pocket-tts';
 const EXPORT_URL = 'https://huggingface.co/spaces/KevinAHM/pocket-tts-web';
 
@@ -114,7 +124,7 @@ export function voicePanel(): Panel {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (error) {
       console.error('Microphone failed', error);
-      setStatus(status, 'error', NO_MICROPHONE.message);
+      setStatus(status, 'error', microphoneError(error).message);
       return;
     } finally {
       requesting = false;

@@ -77,7 +77,7 @@ The examples in this guide use the GitHub username `jsmith`. Use your own values
 | **Website URL** | `https://jsmith.github.io/cyber-swiss-blade/` | 4.6 |
 | **Admin username** | `admin` | 5.1 |
 | **Admin password** | At least 10 characters | 5.1 |
-| **YouTube key** (optional) | `AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q` | 5.8 |
+| **YouTube key** (optional) | 39 characters that start with `AIza` (no example: a real-looking key would set off secret scanners) | 5.8 |
 
 ---
 

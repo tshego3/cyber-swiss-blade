@@ -484,9 +484,9 @@
   }
 }
 
-/* Summary with its character and space count */
+/* A work item summary with its character and whitespace count */
 
-.ts-summary {
+.ts-summary-field {
   display: grid;
   gap: 2px;
 }

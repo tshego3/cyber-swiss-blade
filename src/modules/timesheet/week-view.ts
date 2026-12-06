@@ -226,7 +226,7 @@ export function mountWeek(root: HTMLElement, context: ModuleContext, initialDate
     });
     const fields: Child[] =
       log.kind === 'work'
-        ? [textField('workItem', 'Billing code, for example CR-9001_00012345', 'ts-work-items'), comment, el('div', { class: 'ts-summary' }, [summary, count])]
+        ? [textField('workItem', 'Billing code, for example CR-9001_00012345', 'ts-work-items'), comment, el('div', { class: 'ts-summary-field' }, [summary, count])]
         : log.kind === 'meeting'
           ? [textField('title', 'Meeting name', 'ts-meetings'), comment]
           : [comment];

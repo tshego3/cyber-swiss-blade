@@ -64,3 +64,68 @@
 .ai-audio {
   width: 100%;
 }
+
+/* Vision: the image with its boxes and outlines */
+
+.vision-frame {
+  position: relative;
+  max-width: 100%;
+  width: fit-content;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.vision-image {
+  display: block;
+  max-width: 100%;
+  max-height: 520px;
+}
+
+.vision-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.vision-box {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.vision-text-box {
+  stroke-dasharray: 6 4;
+}
+
+.vision-outline {
+  fill: color-mix(in srgb, var(--on-accent) 18%, transparent);
+  stroke: var(--accent-strong);
+  stroke-width: 1;
+}
+
+.vision-label {
+  fill: var(--on-accent);
+  stroke: var(--accent-strong);
+  stroke-width: 3px;
+  paint-order: stroke;
+  /* The size is a font-size attribute that scales with the image (vision-view.ts). */
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+.vision-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.vision-relations {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
