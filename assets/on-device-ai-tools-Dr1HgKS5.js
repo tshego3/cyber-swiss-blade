@@ -1,6 +1,6 @@
 var e=`---
 title: On-device AI tools
-summary: Chat with models, redact personal data, suggest emoji, transcribe speech, find filler words, clean up audio, and copy a voice with Chat and On-device AI.
+summary: Chat with models, redact data, suggest emoji, transcribe, find filler words, clean audio, copy a voice, and describe photos with Chat and On-device AI.
 category: AI and design
 order: 150
 ---
@@ -161,7 +161,7 @@ The context window of a model on this device is 4096 tokens, or less if the mode
 ## On-device AI
 
 1. Open [On-device AI](app:ai).
-2. Select a tab: Redact, Emo, Voz, Uhm, Clear, or Voice.
+2. Select a tab: Redact, Emo, Voz, Uhm, Clear, Voice, or Vision.
 
 ### Redact personal data
 
@@ -259,6 +259,33 @@ Voice speaks your text in the voice of a short recording. It uses Pocket TTS by 
 
 > **WARNING:** Copy only your own voice, or a voice whose speaker gave you permission. The Kyutai licence forbids voice copies without consent, and copies that deceive people or seem to be real recordings of a real person. When you share the audio, say that AI made it.
 
+### Describe a photo
+
+Vision describes a photo, finds and outlines objects, and reads text. It uses Mirage by Cactus, a small model of 51 million parameters.
+
+1. Open the [Vision](app:ai/vision) tab.
+2. Drop a photo, or select the drop zone to browse.
+3. In **Find**, select **Everything**, **Objects**, or **Text**.
+4. In **Language of the description**, select English, German, French, Spanish, Italian, Dutch, or Polish.
+5. Select **Analyse image**.
+
+**Result:** The photo shows a box and an outline around each object, and a dashed box around each line of text. Below the photo:
+
+| Part | What it shows |
+| --- | --- |
+| Scene | Tags such as the setting, weather, season, and lighting |
+| Objects | Each object with its number, details (position, color, posture), and confidence |
+| Relations | How the objects relate, for example "bear standing on snow" |
+| Text | Each line of text that the model read, with its confidence |
+| Model notes | The reasoning of the model |
+
+- To copy the text that the model read, select **Copy text**.
+- To save the full result, select **Download JSON**. Boxes and outlines use a scale of 0 to 1,000 on each side of the image.
+- The tool turns photos upright, and makes large photos smaller (1,536 pixels on the long side) before it reads them.
+- While the tool analyses a photo, **Analyse image** is off. If you drop another photo, the tool shows the new photo and ignores the result of the old one.
+
+> **NOTE:** Mirage is a small model. It can name an animal or an object wrongly, and its notes are guesses. It reads Latin script only. Check the result before you use it.
+
 ## Downloads and storage
 
 | Tool | First download | Where it is stored |
@@ -270,6 +297,7 @@ Voice speaks your text in the voice of a short recording. It uses Pocket TTS by 
 | Uhm | About 110 MB | Browser cache |
 | Clear | About 85 MB | Browser cache |
 | Voice | About 146 MB | Browser cache (\`voice-models-pocket-tts-v1\`) |
+| Vision | About 23 MB | Browser cache (\`vision-models-mirage-v1\`) |
 
 The tool runtimes come from this site. The model weights come from Hugging Face. To remove the cached models of all tools, clear the site data for this app in your browser settings.
 
@@ -281,6 +309,7 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 - The model files download from Hugging Face.
 - Redact, Emo, Voz, Uhm, and Clear use the Desert Ant Labs SDKs. The SDKs send device licence events to \`events.desertant.com\`. The Desert Ant Labs licence is free up to 100,000 monthly active devices.
 - Each chat model has its own licence. The model list and the search results link to it.
+- Vision uses Mirage and the Cactus engine (version 4.2.2), both licensed Apache-2.0. The engine and the model download from Hugging Face at fixed versions, and the app checks each file against a fixed SHA-256 before it runs. The photo stays on the device.
 - Voice uses Pocket TTS by Kyutai, licensed CC BY 4.0, in the int8 ONNX version by KevinAHM. The model files download from that Hugging Face Space, pinned to one version. The reference voice and the text stay on the device.
 
 ## Troubleshooting
@@ -307,8 +336,13 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 | The chat replies slowly. | The browser has no WebGPU, so the model runs on the CPU. | Use a current Chrome, or a smaller model. |
 | A model downloads again after a reload. | The browser cleared its storage. | Use a normal window, and do not clear site data. |
 | "The browser did not allow the microphone." | The microphone permission is off for this site. | Allow the microphone in the site settings, or drop an audio file. |
+| "No microphone was found." | The device has no microphone, or the browser cannot see it. | Connect a microphone, or drop an audio file. |
+| "The microphone is in use by another app, or could not start." | Another app holds the microphone. | Close the other app, or drop an audio file. |
 | "The reference voice is 1.2 s long." | The recording is too short to copy the voice. | Use at least 2 seconds of speech. |
 | The copied voice sounds different from the speaker. | The reference has noise, music, or more than one person. | Record again in a quiet room, with one person, for 5 to 10 seconds. |
+| "This file is not an image." | The file is a document, audio, or video, not a photo. | Drop a JPEG, PNG, or WebP file. |
+| "This file could not be read as an image." | The browser cannot open this image format. | Use a JPEG, PNG, or WebP file. |
+| Vision names an object wrongly. | Mirage is a small model. | Check the result. Try a clearer or closer photo. |
 | Voice speaks slowly. | The model runs on one CPU core in the browser. | Use shorter text. A fast computer speaks at about real time. |
 
 ## Related links
@@ -320,6 +354,8 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 - [Desert Ant Labs Voz](https://desertant.com/models/voz/)
 - [Desert Ant Labs licence](https://license.desertant.com/)
 - [wllama on GitHub](https://github.com/ngxson/wllama)
+- [Cactus Mirage](https://huggingface.co/Cactus-Compute/mirage)
+- [Cactus on GitHub](https://github.com/cactus-compute/cactus)
 - [Kyutai Pocket TTS](https://huggingface.co/kyutai/pocket-tts)
 - [Pocket TTS in the browser, by KevinAHM](https://huggingface.co/spaces/KevinAHM/pocket-tts-web)
 - [OpenRouter](https://openrouter.ai/)
