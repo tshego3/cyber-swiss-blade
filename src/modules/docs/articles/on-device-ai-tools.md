@@ -1,6 +1,6 @@
 ---
 title: On-device AI tools
-summary: Use Chat and On-device AI to chat with local or online models, redact personal data, suggest emoji, transcribe speech, find filler words, and clean up audio.
+summary: Chat with models, redact personal data, suggest emoji, transcribe speech, find filler words, clean up audio, and copy a voice with Chat and On-device AI.
 category: AI and design
 order: 150
 ---
@@ -161,7 +161,7 @@ The context window of a model on this device is 4096 tokens, or less if the mode
 ## On-device AI
 
 1. Open [On-device AI](app:ai).
-2. Select a tab: Redact, Emo, Voz, Uhm, or Clear.
+2. Select a tab: Redact, Emo, Voz, Uhm, Clear, or Voice.
 
 ### Redact personal data
 
@@ -233,6 +233,32 @@ Clear removes noise and room echo from speech and sets the loudness.
 
 The output is a 48 kHz mono WAV file.
 
+### Speak text in a copied voice
+
+Voice speaks your text in the voice of a short recording. It uses Pocket TTS by Kyutai, and it speaks English only.
+
+1. Open the [Voice](app:ai/voice) tab.
+2. Add the reference voice. Do one of these:
+   - Drop an audio file of the voice, or select the drop zone to browse.
+   - Select **Record**, and read a sentence or two in a quiet room. The recording stops after 10 seconds, or when you select **Stop recording**.
+3. Select **I am this speaker, or the speaker gave me permission to copy their voice.**
+4. In **What the voice says**, type the text. You can type up to 1,000 characters.
+5. Select **Speak**.
+
+**Result:** The page shows "Reading the reference voice", then "Speaking" with a percentage. Then a player plays the speech, with its duration and speed.
+
+- To save the speech, select **Download voice-ai.wav**. The file is a 24 kHz mono WAV file.
+- To stop a long text, select **Stop**.
+- The tool reads the same reference voice one time. If you add another voice, the next **Speak** reads the new one.
+
+| For a good copy | Details |
+| --- | --- |
+| Length | 2 to 10 seconds of speech. The tool uses the first 10 seconds. |
+| Sound | One person, in a quiet room, without music or echo. |
+| Text | Full sentences with punctuation. The tool speaks each sentence, with a short pause between them. |
+
+> **WARNING:** Copy only your own voice, or a voice whose speaker gave you permission. The Kyutai licence forbids voice copies without consent, and copies that deceive people or seem to be real recordings of a real person. When you share the audio, say that AI made it.
+
 ## Downloads and storage
 
 | Tool | First download | Where it is stored |
@@ -243,6 +269,7 @@ The output is a 48 kHz mono WAV file.
 | Voz | About 470 MB | Browser cache |
 | Uhm | About 110 MB | Browser cache |
 | Clear | About 85 MB | Browser cache |
+| Voice | About 146 MB | Browser cache (`voice-models-pocket-tts-v1`) |
 
 The tool runtimes come from this site. The model weights come from Hugging Face. To remove the cached models of all tools, clear the site data for this app in your browser settings.
 
@@ -254,6 +281,7 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 - The model files download from Hugging Face.
 - Redact, Emo, Voz, Uhm, and Clear use the Desert Ant Labs SDKs. The SDKs send device licence events to `events.desertant.com`. The Desert Ant Labs licence is free up to 100,000 monthly active devices.
 - Each chat model has its own licence. The model list and the search results link to it.
+- Voice uses Pocket TTS by Kyutai, licensed CC BY 4.0, in the int8 ONNX version by KevinAHM. The model files download from that Hugging Face Space, pinned to one version. The reference voice and the text stay on the device.
 
 ## Troubleshooting
 
@@ -278,6 +306,10 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 | "This file could not be read as audio." | The browser cannot decode the file. | Convert the file to WAV or MP3. |
 | The chat replies slowly. | The browser has no WebGPU, so the model runs on the CPU. | Use a current Chrome, or a smaller model. |
 | A model downloads again after a reload. | The browser cleared its storage. | Use a normal window, and do not clear site data. |
+| "The browser did not allow the microphone." | The microphone permission is off for this site. | Allow the microphone in the site settings, or drop an audio file. |
+| "The reference voice is 1.2 s long." | The recording is too short to copy the voice. | Use at least 2 seconds of speech. |
+| The copied voice sounds different from the speaker. | The reference has noise, music, or more than one person. | Record again in a quiet room, with one person, for 5 to 10 seconds. |
+| Voice speaks slowly. | The model runs on one CPU core in the browser. | Use shorter text. A fast computer speaks at about real time. |
 
 ## Related links
 
@@ -288,6 +320,8 @@ The tool runtimes come from this site. The model weights come from Hugging Face.
 - [Desert Ant Labs Voz](https://desertant.com/models/voz/)
 - [Desert Ant Labs licence](https://license.desertant.com/)
 - [wllama on GitHub](https://github.com/ngxson/wllama)
+- [Kyutai Pocket TTS](https://huggingface.co/kyutai/pocket-tts)
+- [Pocket TTS in the browser, by KevinAHM](https://huggingface.co/spaces/KevinAHM/pocket-tts-web)
 - [OpenRouter](https://openrouter.ai/)
 - [Ollama](https://ollama.com/)
 - [llama.cpp portable runtime](doc:ai-agent-operational-model-llama-cpp)

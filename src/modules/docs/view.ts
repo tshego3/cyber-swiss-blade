@@ -4,7 +4,8 @@ import { icon } from '../../core/icons';
 import type { ModuleContext, Unmount } from '../../core/types';
 import { button, emptyState, errorState, loadingState } from '../../core/ui';
 import { ARTICLES, findArticle, loadArticleBody, neighbours } from './catalog';
-import { CATEGORIES, searchEntries, type ArticleEntry } from './entry';
+import { CATEGORIES, queryTerms, searchEntries, type ArticleEntry } from './entry';
+import { firstMarkIn, highlightTerms, setCurrentMark } from './highlight';
 import { parseMarkdown, type Heading } from '../../core/markdown/markdown';
 import { renderBlocks } from '../../core/markdown/render';
 import { resolveHref } from './links';
@@ -13,18 +14,66 @@ import { loadSearchIndex } from './search-index';
 
 const SEARCH_DELAY_MS = 120;
 
+// The search text is in the address (?q=), as in Read the Docs, so it stays while the user moves between
+// articles, and after a reload. Only the Clear search button (or an empty search box) removes it.
+interface SearchLink {
+  readonly query: () => string;
+  // The article sets this when it is on the page: it marks the terms, and scrolls to the first one if asked.
+  // headingId: the section to scroll to; the article's address heading when left out.
+  highlight: ((scroll: boolean, headingId?: string) => boolean) | null;
+}
+
+// The heading ID in a Docs address (#/docs/<slug>/<heading>?q=...), or ''.
+function headingOf(hash: string): string {
+  const id = (hash.split('?')[0] ?? '').split('/')[3] ?? '';
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return '';
+  }
+}
+
+function withQuery(hash: string, query: string): string {
+  const base = hash.split('?')[0] ?? hash;
+  return query ? `${base}?q=${encodeURIComponent(query)}` : base;
+}
+
 export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   const slug = context.path[0] ?? '';
   const anchor = context.path[1] ?? '';
   const cleanups: (() => void)[] = [];
   const article = slug ? findArticle(slug) : null;
+  let activeQuery = (context.query.q ?? '').trim();
+  const link: SearchLink = { query: () => activeQuery, highlight: null };
+  const onQuery = (query: string): void => {
+    if (query === activeQuery) return;
+    activeQuery = query;
+    history.replaceState(null, '', withQuery(window.location.hash, query));
+    link.highlight?.(false);
+  };
   const content = el('div', { class: 'docs-content' });
-  const layout = el('div', { class: 'docs', attrs: { 'data-page': slug ? 'article' : 'home' } }, [articleNav(slug, article?.category ?? ''), content]);
+  const layout = el('div', { class: 'docs', attrs: { 'data-page': slug ? 'article' : 'home' } }, [articleNav(slug, article?.category ?? '', activeQuery, onQuery), content]);
+  // Every Docs link keeps the search text, so the search stays until the user clears it.
+  layout.addEventListener('click', (event) => {
+    // The table of contents and in-article anchors handle their own clicks.
+    if (event.defaultPrevented) return;
+    const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#/docs"]') : null;
+    const href = target?.getAttribute('href');
+    if (!target || !href) return;
+    // Replace any query from an earlier click, so a changed or cleared search is not brought back.
+    const next = withQuery(href, activeQuery);
+    target.setAttribute('href', next);
+    // The same address does not change the route, so go to the term on this page.
+    if (next === window.location.hash && link.highlight) {
+      event.preventDefault();
+      link.highlight(true, headingOf(next));
+    }
+  });
   root.append(layout);
 
   if (!slug) replaceChildren(content, homePage());
   else if (!article) replaceChildren(content, [notFound()]);
-  else void showArticle(article, anchor, content, layout, cleanups);
+  else void showArticle(article, anchor, content, layout, cleanups, link);
 
   return () => {
     for (const cleanup of cleanups) cleanup();
@@ -32,7 +81,7 @@ export function mount(root: HTMLElement, context: ModuleContext): Unmount {
   };
 }
 
-async function showArticle(entry: ArticleEntry, anchor: string, content: HTMLElement, layout: HTMLElement, cleanups: (() => void)[]): Promise<void> {
+async function showArticle(entry: ArticleEntry, anchor: string, content: HTMLElement, layout: HTMLElement, cleanups: (() => void)[], link: SearchLink): Promise<void> {
   replaceChildren(content, [loadingState(`Loading ${entry.title}`)]);
   let body: string;
   try {
@@ -40,7 +89,7 @@ async function showArticle(entry: ArticleEntry, anchor: string, content: HTMLEle
   } catch (error) {
     console.error(`Docs article ${entry.slug} failed to load`, error);
     if (!content.isConnected) return;
-    replaceChildren(content, [errorState('This article could not be loaded.', () => void showArticle(entry, anchor, content, layout, cleanups))]);
+    replaceChildren(content, [errorState('This article could not be loaded.', () => void showArticle(entry, anchor, content, layout, cleanups, link))]);
     return;
   }
   if (!content.isConnected) return;
@@ -57,21 +106,30 @@ async function showArticle(entry: ArticleEntry, anchor: string, content: HTMLEle
     if (!target) return;
     target.scrollIntoView({ block: 'start' });
     target.focus({ preventScroll: true });
-    history.replaceState(null, '', `#/docs/${entry.slug}/${encodeURIComponent(id)}`);
+    history.replaceState(null, '', withQuery(`#/docs/${entry.slug}/${encodeURIComponent(id)}`, link.query()));
   };
   const toc = tableOfContents(entry.slug, headings, scrollTo);
-  const articleElement = el('article', { class: 'doc-article' }, [
-    articleHeader(entry),
-    headings.length > 1 && toc.inline,
-    el('div', { class: 'prose' }, renderBlocks(blocks, { resolveHref: (href) => resolveHref(href, entry.slug), onAnchor: scrollTo, images: 'show' })),
-    articleFooter(entry),
-  ]);
+  const prose = el('div', { class: 'prose' }, renderBlocks(blocks, { resolveHref: (href) => resolveHref(href, entry.slug), onAnchor: scrollTo, images: 'show' }));
+  const articleElement = el('article', { class: 'doc-article' }, [articleHeader(entry), headings.length > 1 && toc.inline, prose, articleFooter(entry)]);
   replaceChildren(content, [articleElement]);
   if (headings.length > 1) {
     layout.append(toc.aside);
     cleanups.push(trackActiveHeading(content, toc.links));
   }
-  if (anchor) requestAnimationFrame(() => scrollTo(anchor));
+  // Marks the search terms. With scroll, it goes to the first term in the section of the search hit.
+  link.highlight = (scroll, headingId = anchor) => {
+    if (!prose.isConnected) return false;
+    const marks = highlightTerms(prose, queryTerms(link.query()));
+    const target = scroll ? firstMarkIn(prose, marks, headingId) : null;
+    setCurrentMark(marks, target);
+    target?.scrollIntoView({ block: 'center' });
+    return target !== null;
+  };
+  cleanups.push(() => (link.highlight = null));
+  requestAnimationFrame(() => {
+    if (link.highlight?.(link.query() !== '')) return;
+    if (anchor) scrollTo(anchor);
+  });
 }
 
 function articleHeader(entry: ArticleEntry): HTMLElement {
@@ -170,12 +228,23 @@ function trackActiveHeading(content: HTMLElement, links: ReadonlyMap<string, rea
   return () => observer.disconnect();
 }
 
-function articleNav(currentSlug: string, currentCategory: string): HTMLElement {
+function articleNav(currentSlug: string, currentCategory: string, initialQuery: string, onQuery: (query: string) => void): HTMLElement {
   const panelId = `docs-nav-${crypto.randomUUID()}`;
   const search = el('input', { class: 'input docs-search', attrs: { type: 'search', placeholder: 'Search docs', 'aria-label': 'Search docs', autocomplete: 'off', spellcheck: 'false' } });
   const results = el('div', { class: 'docs-nav-tree' });
   const toggle = el('button', { class: 'disclosure', attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': panelId } }, [icon('book', 16), el('span', { text: currentCategory || 'Browse articles' }), icon('chevron-down', 16)]);
-  const panel = el('div', { class: 'docs-nav-panel', attrs: { id: panelId } }, [search, results]);
+  search.value = initialQuery;
+  const clear = button({ label: 'Clear search', icon: 'close', iconOnly: true, variant: 'ghost', onClick: () => {
+    search.value = '';
+    window.clearTimeout(timer);
+    clear.hidden = true;
+    render();
+    onQuery('');
+    search.focus();
+  } });
+  clear.classList.add('docs-search-clear');
+  clear.hidden = !initialQuery;
+  const panel = el('div', { class: 'docs-nav-panel', attrs: { id: panelId } }, [el('div', { class: 'docs-search-row' }, [search, clear]), results]);
   toggle.addEventListener('click', () => {
     const open = !panel.classList.contains('is-open');
     panel.classList.toggle('is-open', open);
@@ -216,7 +285,7 @@ function articleNav(currentSlug: string, currentCategory: string): HTMLElement {
             { class: 'docs-nav-list' },
             hits.map((hit) =>
               el('li', {}, [
-                el('a', { class: 'docs-nav-link', attrs: { href: hit.heading ? `#/docs/${hit.entry.slug}/${encodeURIComponent(hit.heading.id)}` : `#/docs/${hit.entry.slug}`, 'aria-current': hit.entry.slug === currentSlug ? 'page' : undefined } }, [
+                el('a', { class: 'docs-nav-link', attrs: { href: withQuery(hit.heading ? `#/docs/${hit.entry.slug}/${encodeURIComponent(hit.heading.id)}` : `#/docs/${hit.entry.slug}`, query), 'aria-current': hit.entry.slug === currentSlug ? 'page' : undefined } }, [
                   el('span', { text: hit.entry.title }),
                   el('span', { class: 'docs-nav-hint', text: hit.heading ? hit.heading.text : hit.entry.category }),
                   hit.snippet && snippetText(hit.snippet),
@@ -243,12 +312,17 @@ function articleNav(currentSlug: string, currentCategory: string): HTMLElement {
   search.addEventListener('focus', loadIndex);
   search.addEventListener('input', () => {
     loadIndex();
+    clear.hidden = search.value === '';
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      if (search.isConnected) render();
+      if (!search.isConnected) return;
+      render();
+      onQuery(search.value.trim());
     }, SEARCH_DELAY_MS);
   });
   render();
+  // A search that came with the address: load the full-text index at once.
+  if (initialQuery) loadIndex();
   requestAnimationFrame(() => results.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }));
   return el('aside', { class: 'docs-nav', attrs: { 'aria-label': 'Articles' } }, [toggle, panel]);
 }

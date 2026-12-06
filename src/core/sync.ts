@@ -1,7 +1,7 @@
 import { MAX_CHANGES_PER_COLLECTION, MAX_COLLECTIONS_PER_SYNC, type CollectionSyncRequest, type SyncRecord } from '../../shared/protocol';
 import { isApiError, loadApiConfig, postSync, type ApiAuth } from './api';
 import { applySyncResult, getCursor, getMeta, getRecord, listOutbox, onDataChange, setMeta, type OutboxEntry } from './db';
-import { expireSession, getSession, refreshSession } from './session';
+import { expireSession, getSession, needsRenewal, refreshSession } from './session';
 import type { SyncState } from './types';
 
 const LAST_SYNC_KEY = 'last-synced-at';
@@ -11,6 +11,12 @@ export const PUSH_BYTE_BUDGET = 700_000;
 const MAX_PASSES = 3;
 const LOCAL_CHANGE_DELAY_MS = 2_000;
 const INTERVAL_MS = 5 * 60_000;
+// The token is renewed only after the user did something in the app within this time, so an open but unused
+// app still ends its session after 1 hour (idle timeout).
+const ACTIVE_WITHIN_MS = 30 * 60_000;
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+// A renewal that moves the expiry by less than this did not extend the session (the 8-hour limit).
+const CAPPED_WITHIN_MS = 60_000;
 
 export type SyncListener = (state: SyncState) => void;
 
@@ -52,6 +58,9 @@ export function createSyncEngine(collections: () => readonly string[]): SyncEngi
   let running: Promise<void> | null = null;
   let again = false;
   let debounce: ReturnType<typeof setTimeout> | undefined;
+  let lastActivity = Date.now();
+  // The expiry of a renewal that did not move it later: the 8-hour limit is reached, so stop asking.
+  let cappedExpiry = '';
 
   const publish = (state: SyncState): void => {
     current = state;
@@ -69,7 +78,23 @@ export function createSyncEngine(collections: () => readonly string[]): SyncEngi
     const userId = session.user.id;
     const sameUser = (): boolean => getSession()?.user.id === userId;
     try {
-      await syncRounds({ baseUrl: config.baseUrl, token: session.token }, collections(), sameUser);
+      // Renew the 1-hour token while the app is in use. A 401 here ends the session in the catch below.
+      if (needsRenewal(session) && session.expiresAt !== cappedExpiry && Date.now() - lastActivity < ACTIVE_WITHIN_MS) {
+        // Only a 401 stops the sync. On other failures the token still works for a while, so sync with it.
+        const renewed = await refreshSession().then(
+          () => true,
+          (error: unknown) => {
+            if (isApiError(error) && error.type === 'unauthorized') throw error;
+            return false;
+          },
+        );
+        // The app counts the expiry from the reply time, so a capped renewal moves it by a few milliseconds only.
+        const renewedAt = getSession()?.expiresAt;
+        if (renewed && renewedAt !== undefined && Date.parse(renewedAt) - Date.parse(session.expiresAt) < CAPPED_WITHIN_MS) cappedExpiry = renewedAt;
+      }
+      const token = getSession()?.token ?? session.token;
+      if (!sameUser()) return;
+      await syncRounds({ baseUrl: config.baseUrl, token }, collections(), sameUser);
       if (!sameUser()) return;
       const lastSyncedAt = new Date().toISOString();
       await setMeta(LAST_SYNC_KEY, lastSyncedAt);
@@ -78,8 +103,11 @@ export function createSyncEngine(collections: () => readonly string[]): SyncEngi
       const message = isApiError(error) ? error.message : 'Something went wrong. Please try again.';
       if (!isApiError(error)) console.error('Sync failed', error);
       publish({ kind: 'error', pending: await countPending(), message });
-      if (isApiError(error) && error.type === 'unauthorized' && sameUser()) await expireSession();
-      else if (isApiError(error) && error.type === 'forbidden' && sameUser()) await refreshSession().catch(() => undefined);
+      if (isApiError(error) && error.type === 'unauthorized' && sameUser()) {
+        await expireSession();
+        // Another tab renewed the token and this tab took it: the session goes on, so sync again with it.
+        if (sameUser()) again = true;
+      } else if (isApiError(error) && error.type === 'forbidden' && sameUser()) await refreshSession().catch(() => undefined);
     }
   };
 
@@ -111,6 +139,10 @@ export function createSyncEngine(collections: () => readonly string[]): SyncEngi
   };
 
   const start = (): void => {
+    const markActive = (): void => {
+      lastActivity = Date.now();
+    };
+    for (const type of ACTIVITY_EVENTS) document.addEventListener(type, markActive, { capture: true, passive: true });
     onDataChange((_collection, source) => {
       if (source === 'local') onLocalChange();
     });

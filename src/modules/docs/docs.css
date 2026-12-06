@@ -446,3 +446,35 @@
   }
 
 }
+
+/* Search box with its clear button */
+
+.docs-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.docs-search-row > .docs-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The app has its own clear button. */
+.docs-search::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Search terms in an article */
+
+.prose mark.docs-hit {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--warning) 28%, transparent);
+  color: inherit;
+}
+
+.prose mark.docs-hit.is-current {
+  background: color-mix(in srgb, var(--warning) 55%, transparent);
+  outline: 2px solid var(--warning);
+  outline-offset: 1px;
+}

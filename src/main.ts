@@ -135,10 +135,10 @@ async function start(): Promise<void> {
   onSessionChange((session) => {
     shell.refresh();
     const access = accessKey(session);
-    if (access !== lastAccess) {
-      lastAccess = access;
-      rerender();
-    }
+    if (access === lastAccess) return;
+    // A token renewal publishes the same user and access: it needs no new sync.
+    lastAccess = access;
+    rerender();
     void sync.syncNow();
   });
   sync.start();

@@ -6,6 +6,7 @@ import { eraseAllData } from './db';
 import { el, replaceChildren } from './dom';
 import { icon } from './icons';
 import { changePassword, getSession, onSessionChange, updateProfile, type Session } from './session';
+import { sessionsPanel } from './sessions-view';
 import { confirmSignOut } from './sign-out';
 import { describeSyncState } from './sync-status';
 import type { SyncEngine } from './sync';
@@ -127,12 +128,36 @@ export function mountSettings(root: HTMLElement, sync: SyncEngine, navigate: (pa
   const serverBody = el('div', { class: 'stack' }, [status]);
   void loadApiConfig().then((config) => serverBody.append(serverForm(config, sync)));
   const account = el('div', { class: 'stack' }, accountBody(getSession(), navigate));
-  const stopSession = onSessionChange((session) => replaceChildren(account, accountBody(session, navigate)));
+  // A token renewal publishes the session too: rebuild the form only when the account changed, so typing is not lost.
+  const accountKey = (session: Session | null): string => (session ? JSON.stringify(session.user) : '');
+  let shownAccount = accountKey(getSession());
+  // The session list shows only while signed in, and loads again for another user.
+  const sessionsSection = section('Sessions', 'The devices where you are signed in. Sign out a device you no longer use, or do not know.', []);
+  const sessionsBody = sessionsSection.querySelector<HTMLElement>('.settings-body');
+  const showSessions = (session: Session | null): void => {
+    sessionsSection.hidden = session === null;
+    if (sessionsBody) replaceChildren(sessionsBody, session ? [sessionsPanel()] : []);
+  };
+  let shownToken = getSession()?.token ?? '';
+  showSessions(getSession());
+  const stopSession = onSessionChange((session) => {
+    const next = accountKey(session);
+    if (next !== shownAccount) {
+      shownAccount = next;
+      replaceChildren(account, accountBody(session, navigate));
+    }
+    // A new token (another user, a renewal, or a password change that ended the other sessions): load the list again.
+    const token = session?.token ?? '';
+    if (token === shownToken) return;
+    shownToken = token;
+    showSessions(session);
+  });
 
   replaceChildren(root, [
     el('div', { class: 'module-header' }, [pageHeader({ title: 'Settings', subtitle: 'Account, sync, appearance, and local data.' })]),
     el('div', { class: 'stack-lg' }, [
       section('Account', 'Your sign-in, profile, and password.', [account]),
+      sessionsSection,
       section('Server', 'Timesheet and Quotations data is stored on this device first and synced to MongoDB through your Cloudflare Worker.', [serverBody]),
       section('Appearance', 'Follow the system or pick a theme.', [segmented('Theme', THEME_OPTIONS, getThemePreference(), setThemePreference)]),
       section('Local data', 'Clear this device. Use it before handing over a shared machine.', [button({ label: 'Erase local data', icon: 'trash', variant: 'danger', onClick: () => void erase() })]),

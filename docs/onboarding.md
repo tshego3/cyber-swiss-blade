@@ -94,7 +94,8 @@ You do not need a MongoDB or Cloudflare account for this part.
 | `src/core/wav.ts` | WAV encoding, for the Clear tool and the Audio trimmer. |
 | `src/core/dock.ts` | The media dock: a mini player at the bottom of the screen that stays open between tools. Vibrations plays its YouTube playlist in it. |
 | `src/core/once.ts` | `onceAsync()`: runs a load one time and shares the result. A failed load runs again at the next call. |
-| `src/core/session.ts` | Sign-in, the cached session, and the permission checks `canView()` and `canEdit()`. |
+| `src/core/session.ts` | Sign-in, the cached session, and the permission checks `canView()` and `canEdit()`. It ends the session on the device when its 1-hour token ends; the sync engine (`sync.ts`) renews the token while the user is active. |
+| `src/core/sessions-view.ts` | **Settings > Sessions**: the signed-in devices of the user, with **Sign out** for each one and **Sign out all other sessions**. |
 | `src/core/auth-view.ts`, `admin-view.ts` | The sign-in screen, and the Administration screen for users, roles, and permissions. |
 | `shared/access.ts` | The list of restricted tools, their collections, and the default roles. The app and the Worker both read it. |
 | `src/modules/registry.ts` | The list of tools. |
@@ -102,7 +103,7 @@ You do not need a MongoDB or Cloudflare account for this part.
 | `src/modules/chat/chat.worker.ts`, `src/modules/ai/models.worker.ts` | The Web Workers that run the AI models. All WebAssembly runs in workers, never on the main page. |
 | `src/styles/` | Colours, fonts, spacing, and the layout. |
 | `shared/` | Code that the app and the Worker both use. |
-| `worker/src/` | The Worker: routes (`index.ts`), accounts (`auth.ts`, `session.ts`), administration (`admin.ts`), sync (`sync.ts`), and the MongoDB connection (`mongo/`). |
+| `worker/src/` | The Worker: routes (`index.ts`), accounts (`auth.ts`, `session.ts` for tokens, `sessions.ts` for the session records in `auth_sessions`), administration (`admin.ts`), sync (`sync.ts`), and the MongoDB connection (`mongo/`). |
 | `scripts/import-agile-report.mjs` | The one-time import of an Agile Report workbook. |
 
 ---

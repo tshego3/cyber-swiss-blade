@@ -681,3 +681,42 @@
   flex-wrap: wrap;
   gap: var(--space-1);
 }
+
+/* Settings: sessions */
+
+.session-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.session-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.session-row[aria-current='true'] {
+  border-color: var(--border-strong);
+  background: var(--accent-soft);
+}
+
+.session-row > .icon {
+  color: var(--text-muted);
+}
+
+.session-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.session-device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

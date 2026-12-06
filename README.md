@@ -4,7 +4,7 @@ Cyber Swiss Blade is a set of developer tools in one app. You can install it on 
 
 | Tool | What it does | Where it keeps data |
 | --- | --- | --- |
-| Timesheet | Your weekly Agile Report. You log work items, meetings, notes, and leave per day. The app merges each day into one report row and exports the year to Excel. | On the device. It syncs to MongoDB. Each person sees only their own timesheet. |
+| Timesheet | Your weekly Agile Report. You log work items, meetings, notes, and leave per day. Each work item summary shows its character and whitespace count (spaces, tabs, and line breaks). The app merges each day into one report row and exports the year to Excel. | On the device. It syncs to MongoDB. Each person sees only their own timesheet. |
 | Quotations | Quotes, deposit invoices, final invoices, payments, clients, and a service catalogue. You can print each document to PDF. | On the device. It syncs to MongoDB. Shared by the people who have access. |
 | Repository manager | Notes, nexuses (links with their raw text), and vibrations (tracks with the artist and the album). Search, copy, add, edit, and delete. Plays vibrations as a YouTube playlist in a mini player that stays open between tools, and marks the track that plays. Imports the records of a Repository Manager server one time. After that, the Import button goes away. | On the device. It syncs to MongoDB. Each person sees only their own records. The YouTube key and the YouTube match of each track sync too. YouTube sees the videos that you play. |
 | AES Encryption | Encrypts and decrypts files and text with a password. Files use the app format (`.csb`) or AES Crypt version 2 (`.aes`), which AES Crypt, pyAesCrypt, and the earlier JS AES File Encryption tool can also open. | On the device only. |
@@ -12,8 +12,8 @@ Cyber Swiss Blade is a set of developer tools in one app. You can install it on 
 | Text tools | Joins multi-line text into one line with a space, a comma, or no separator. Counts characters (spaces and line breaks included), words, lines, UTF-8 bytes, and the JavaScript length. | On the device only. |
 | Audio trimmer | Cuts an audio file between two markers, with a waveform and a preview. WAV files are cut without re-encoding. Other formats are saved as 16-bit WAV. | On the device only. |
 | Chat | Chats with a GGUF model that runs in the browser (wllama), or with an OpenAI-compatible online API. Searches Hugging Face for models. Reads text, PDF, image, and video attachments. Shows formatted replies. Saves prompts. | Chats, prompts, and settings sync to MongoDB. Each person sees only their own. Models stay in browser storage. Attachment contents and API keys stay on the device. |
-| On-device AI | Redacts personal data, suggests emoji, transcribes speech, finds filler words, and cleans up speech audio, with the Desert Ant Labs models. | On the device only. Models stay in the browser cache. |
-| Docs | Guides, cheat sheets, and code samples, with full-text search, page navigation, and code highlighting. | In the app files. The text works offline. Images in some articles load from the web. |
+| On-device AI | Redacts personal data, suggests emoji, transcribes speech, finds filler words, and cleans up speech audio, with the Desert Ant Labs models. Speaks text in a copied voice from a short recording, with Kyutai Pocket TTS. | On the device only. Models stay in the browser cache. |
+| Docs | Guides, cheat sheets, and code samples, with full-text search, page navigation, and code highlighting. A search stays until you clear it, and an article opened from a result highlights the search words and goes to the first one. | In the app files. The text works offline. Images in some articles load from the web. |
 
 ## Start here
 
@@ -174,7 +174,7 @@ Some packages inside these packages have other licences, for example ISC, BSD, a
 | Website size | About 300 MB, because of the AI runtimes. GitHub Pages allows 1 GB for each site and 100 MB for each file. |
 | AES files | The file must fit in the memory of the device. |
 | Sign-in attempts | 5 wrong passwords lock the account for 15 minutes. |
-| Sessions | A session lasts 30 days. A password change ends the other sessions of the user. |
+| Sessions | A session ends after 1 hour without use (the app renews it while you use it), and 8 hours after the sign-in at the latest. **Settings > Sessions** lists the devices where you are signed in, with the browser, the approximate place (city and country, not the IP address), and the last activity. Sign out one session, or all the other sessions. A password change ends the other sessions of the user. Your data and changes that did not sync stay on the device until you sign in again. |
 | Logo on documents | 200 KB or less. |
 
 ## Licence

@@ -1,24 +1,39 @@
 import { base64ToBytes, bytesToBase64, concatBytes, utf8Decode, utf8Encode } from '../../shared/bytes';
 import { isJsonObject } from '../../shared/protocol';
 
-export const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+// Idle timeout (OWASP session management): a token lasts 1 hour. The app renews it while the user is active (GET /auth/me).
+export const TOKEN_LIFETIME_MS = 60 * 60 * 1000;
+// Absolute timeout: a renewal keeps the sign-in time, so 8 hours after the sign-in the user signs in again.
+export const SESSION_MAX_MS = 8 * 60 * 60 * 1000;
+// Worker instances do not share one clock. A token from an instance whose clock is a little ahead is still accepted.
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 export interface TokenPayload {
   readonly sub: string;
   readonly ver: number;
   readonly exp: number;
+  // The time of the sign-in that started the session.
+  readonly auth: number;
+  // The session record (auth_sessions). Signing the session out deletes it, which ends the token at once.
+  readonly sid: string;
 }
 
 export interface IssuedToken {
   readonly token: string;
   readonly expiresAt: string;
+  readonly expiresIn: number;
 }
 
-export async function issueToken(secret: string, userId: string, version: number, now: number): Promise<IssuedToken> {
-  const payload: TokenPayload = { sub: userId, ver: version, exp: now + TOKEN_LIFETIME_MS };
+export async function issueToken(secret: string, userId: string, version: number, now: number, authTime: number, sid: string): Promise<IssuedToken> {
+  const payload: TokenPayload = { sub: userId, ver: version, exp: tokenExpiry(now, authTime), auth: authTime, sid };
   const body = bytesToBase64(utf8Encode(JSON.stringify(payload)), true);
   const signature = new Uint8Array(await crypto.subtle.sign('HMAC', await signingKey(secret), utf8Encode(body)));
-  return { token: `${body}.${bytesToBase64(signature, true)}`, expiresAt: new Date(payload.exp).toISOString() };
+  return { token: `${body}.${bytesToBase64(signature, true)}`, expiresAt: new Date(payload.exp).toISOString(), expiresIn: payload.exp - now };
+}
+
+// A token lasts 1 hour, and never past 8 hours after the sign-in.
+export function tokenExpiry(now: number, authTime: number): number {
+  return Math.min(now + TOKEN_LIFETIME_MS, authTime + SESSION_MAX_MS);
 }
 
 export async function verifyToken(secret: string, token: string, now: number): Promise<TokenPayload | null> {
@@ -28,7 +43,9 @@ export async function verifyToken(secret: string, token: string, now: number): P
   if (!signatureBytes) return null;
   if (!(await crypto.subtle.verify('HMAC', await signingKey(secret), signatureBytes, utf8Encode(body)))) return null;
   const payload = parsePayload(safeDecode(body));
-  return payload && payload.exp > now ? payload : null;
+  // A token from before the 1-hour limit (it has no sign-in time, or expires later than 1 hour from now) is not accepted.
+  if (!payload || payload.exp <= now || payload.exp > now + TOKEN_LIFETIME_MS + CLOCK_SKEW_MS) return null;
+  return now - payload.auth < SESSION_MAX_MS ? payload : null;
 }
 
 export function newSalt(): string {
@@ -70,8 +87,8 @@ function parsePayload(bytes: Uint8Array | null): TokenPayload | null {
   if (!bytes) return null;
   try {
     const value: unknown = JSON.parse(utf8Decode(bytes));
-    if (!isJsonObject(value) || typeof value.sub !== 'string' || typeof value.ver !== 'number' || typeof value.exp !== 'number') return null;
-    return { sub: value.sub, ver: value.ver, exp: value.exp };
+    if (!isJsonObject(value) || typeof value.sub !== 'string' || typeof value.ver !== 'number' || typeof value.exp !== 'number' || typeof value.auth !== 'number' || typeof value.sid !== 'string') return null;
+    return { sub: value.sub, ver: value.ver, exp: value.exp, auth: value.auth, sid: value.sid };
   } catch {
     return null;
   }

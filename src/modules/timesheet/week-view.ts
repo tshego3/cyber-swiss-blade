@@ -5,6 +5,7 @@ import type { Entity } from '../../core/repository';
 import type { ModuleContext, Unmount } from '../../core/types';
 import { button, copyToClipboard, errorState, loadingState, toast } from '../../core/ui';
 import {
+  countLabel,
   buildDays,
   codeNameMap,
   continueFrom,
@@ -18,6 +19,7 @@ import {
   routineLogs,
   extractRows,
   extractTsv,
+  textCounts,
   toTsv,
   weekDates,
 } from './data';
@@ -215,11 +217,16 @@ export function mountWeek(root: HTMLElement, context: ModuleContext, initialDate
     };
     const comment = el('textarea', { class: 'input ts-comment-input', text: log.comment, attrs: { rows: 2, placeholder: log.kind === 'work' ? 'What did you do?' : 'Comment (optional)', 'aria-label': 'Comment', disabled } });
     comment.addEventListener('input', () => update({ comment: comment.value }));
-    const summary = el('textarea', { class: 'input ts-comment-input', text: log.summary, attrs: { rows: 2, placeholder: 'Summary (optional)', 'aria-label': 'Summary', disabled } });
-    summary.addEventListener('input', () => update({ summary: summary.value }));
+    const countId = `ts-count-${log.id}`;
+    const summary = el('textarea', { class: 'input ts-comment-input', text: log.summary, attrs: { rows: 2, placeholder: 'Summary (optional)', 'aria-label': 'Summary', 'aria-describedby': countId, disabled } });
+    const count = el('span', { class: 'ts-count mono', text: countLabel(textCounts(log.summary)), attrs: { id: countId } });
+    summary.addEventListener('input', () => {
+      count.textContent = countLabel(textCounts(summary.value));
+      update({ summary: summary.value });
+    });
     const fields: Child[] =
       log.kind === 'work'
-        ? [textField('workItem', 'Billing code, for example CR-9001_00012345', 'ts-work-items'), comment, summary]
+        ? [textField('workItem', 'Billing code, for example CR-9001_00012345', 'ts-work-items'), comment, el('div', { class: 'ts-summary' }, [summary, count])]
         : log.kind === 'meeting'
           ? [textField('title', 'Meeting name', 'ts-meetings'), comment]
           : [comment];

@@ -5,7 +5,7 @@ export interface TimedWord {
 }
 
 export interface ToolError {
-  readonly type: 'unreadable-audio' | 'empty-input' | 'model-load' | 'model-run';
+  readonly type: 'unreadable-audio' | 'empty-input' | 'model-load' | 'model-run' | 'cancelled' | 'no-voice' | 'no-microphone';
   readonly message: string;
 }
 

@@ -149,3 +149,18 @@ export function codeNameMap(list: readonly Entity<BillingCode>[]): Map<string, s
 export function ownsRecord(record: { readonly ownerId?: string }, userId: string): boolean {
   return record.ownerId === undefined || record.ownerId === userId;
 }
+
+export interface TextCounts {
+  readonly characters: number;
+  readonly whitespace: number;
+}
+
+// Characters count each code point (an emoji is one). Whitespace counts spaces, tabs, and line breaks.
+export function textCounts(text: string): TextCounts {
+  return { characters: Array.from(text).length, whitespace: text.match(/\s/gu)?.length ?? 0 };
+}
+
+export function countLabel(counts: TextCounts): string {
+  const characters = `${counts.characters.toLocaleString('en')} character${counts.characters === 1 ? '' : 's'}`;
+  return `${characters} · ${counts.whitespace.toLocaleString('en')} whitespace`;
+}

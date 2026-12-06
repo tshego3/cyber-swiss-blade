@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { continueFrom, dayStatus, extractTsv, mergeDay, meetingSentence, monthDates, newLog, parseHours, recentWorkItems, routineLogs, toTsv, weekDates } from './data';
-import { DEFAULT_PREFS } from './data';
+import { countLabel, DEFAULT_PREFS, textCounts } from './data';
 import type { TimeLog } from './types';
 
 const DAY = '2026-11-16';
@@ -101,5 +101,15 @@ describe('routines', () => {
 
   it('copies days as tab-separated rows for Excel', () => {
     expect(toTsv([{ date: DAY, codes: 'Leave', hours: 8, comment: 'Line\none' }, { date: '2026-11-21', codes: '', hours: 0, comment: '' }])).toBe(`${DAY}\tLeave\t8\tLine one\n2026-11-21\t\t\t`);
+  });
+});
+
+describe('summary counts', () => {
+  it('counts characters and whitespace', () => {
+    expect(textCounts('')).toEqual({ characters: 0, whitespace: 0 });
+    expect(textCounts('Fixed the login bug.\nDeployed it')).toEqual({ characters: 32, whitespace: 5 });
+    expect(textCounts('Done 👍')).toEqual({ characters: 6, whitespace: 1 });
+    expect(countLabel({ characters: 1, whitespace: 0 })).toBe('1 character · 0 whitespace');
+    expect(countLabel({ characters: 1200, whitespace: 1 })).toBe('1,200 characters · 1 whitespace');
   });
 });

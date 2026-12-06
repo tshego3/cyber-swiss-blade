@@ -8,8 +8,36 @@ export const MIN_PASSWORD_LENGTH = 10;
 export interface SessionResponse {
   readonly token: string;
   readonly expiresAt: string;
+  // Milliseconds until the token ends, by the server clock. The app counts from the time it gets the reply,
+  // so a device clock that is wrong does not end the session early. Older Workers do not send it.
+  readonly expiresIn?: number;
   readonly user: SessionUser;
   readonly grants: Grants;
+}
+
+// One signed-in session of the user (GET /auth/sessions).
+export interface SessionInfo {
+  readonly id: string;
+  // For example "Chrome on Windows".
+  readonly device: string;
+  // The approximate place, for example "Johannesburg, ZA". Empty when it is not known.
+  readonly location: string;
+  readonly createdAt: string;
+  readonly lastSeenAt: string;
+  // The session of the device that asks.
+  readonly current: boolean;
+}
+
+export function isSessionInfo(value: unknown): value is SessionInfo {
+  return (
+    isJsonObject(value) &&
+    typeof value.id === 'string' &&
+    typeof value.device === 'string' &&
+    typeof value.location === 'string' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.lastSeenAt === 'string' &&
+    typeof value.current === 'boolean'
+  );
 }
 
 export interface AdminUser extends SessionUser {
@@ -59,7 +87,7 @@ export function isGrants(value: unknown): value is Grants {
 }
 
 export function isSessionResponse(value: unknown): value is SessionResponse {
-  return isJsonObject(value) && typeof value.token === 'string' && typeof value.expiresAt === 'string' && isSessionUser(value.user) && isGrants(value.grants);
+  return isJsonObject(value) && typeof value.token === 'string' && typeof value.expiresAt === 'string' && (value.expiresIn === undefined || typeof value.expiresIn === 'number') && isSessionUser(value.user) && isGrants(value.grants);
 }
 
 export function isAdminUser(value: unknown): value is AdminUser {

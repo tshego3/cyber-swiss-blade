@@ -603,7 +603,7 @@ To give other people access to Quotations:
 1. In MongoDB Atlas, in the left menu, under **Database**, click **Clusters**.
 2. On the `csb-cluster` card, click **Browse Collections**. Some screens show **Data Explorer**.
 3. Click the database `cyber_swiss_blade`, or your database name from step 2.7.
-   **Result:** You see one collection for each type of data, for example `timesheet_logs`. The `auth_` collections hold the users, roles, and permissions. Do not change them in Atlas.
+   **Result:** You see one collection for each type of data, for example `timesheet_logs`. The `auth_` collections hold the users, roles, permissions, and sign-in sessions (`auth_sessions`, one record for each signed-in device, with an index `userId_1`). Do not change them in Atlas. To sign out a device, use **Settings > Sessions** in the app.
 
 ### 5.7 Import your Agile Report (one time, optional)
 
@@ -708,6 +708,8 @@ You need a Google account. To keep your personal account out of it, make a separ
 | Add or change a tool that syncs | A change to `shared/access.ts` (for example a new tool or a new type of data) needs both: push the app (step 4.5) and type `npm run worker:deploy`. | The Worker accepts the new data. Until you deploy it, the new data stays on each device and does not sync. |
 | Update to the version with Chat | Push the app (step 4.5). Type `npm run worker:deploy`. | Chat syncs chats, prompts, and settings. Every user gets Chat by default (step 5.3). |
 | Update to the version with Repository manager | Push the app (step 4.5). Type `npm run worker:deploy`. | Repository manager syncs notes, nexuses, and vibrations. Every user gets it by default (step 5.3). Each user can import one time from a Repository Manager server. The server must allow requests from your **Website URL** (CORS). After the import, the **Import** button goes away on all the devices of that user. |
+| Update to the version with 1-hour sessions and the session list | Type `npm run worker:deploy`. Push the app (step 4.5). | Every user signs in again one time, because the Worker no longer accepts the old sessions. After that, a session ends after 1 hour without use, and 8 hours after the sign-in at the latest. **Settings > Sessions** lists each user's signed-in devices, and signs out one or all the others. The Worker keeps one record for each sign-in in the `auth_sessions` collection. |
+| Sign out a lost device | On another device, open **Settings > Sessions**. Find the lost device, and click **Sign out**. Or click **Sign out all other sessions**. | The lost device cannot sync from now on. It keeps the data that it already has until it signs in again. To end every session of a user, an administrator edits the user and selects **Sign out on all devices**. |
 | Update to the version with the Vibrations playlist | Push the app (step 4.5). You do not need `npm run worker:deploy`. Then do step 5.8. | Vibrations plays your tracks in a mini player that stays open between tools. The YouTube key and the match of each track sync in the existing Repository manager data. |
 | Change the YouTube key | Make a new key (step 5.8, steps 8 to 17). In **Vibrations**, click **YouTube key**, paste the new key, and click **Save**. To remove the key, clear the field and click **Save**. | All your devices use the new key. |
 | Use NVIDIA NIM or Ollama Cloud in Chat | Type `npm run worker:deploy`. | The Worker relays Chat requests to these two services, which do not accept browser requests. It accepts only signed-in users with Chat Edit permission, sends to those two fixed addresses only, and stores neither keys nor messages. Users add their own keys in Chat. |
@@ -748,7 +750,7 @@ The Worker log tells you why sync failed.
 | The **Actions** tab shows no run. | Do step 4.3. Then do the "If you do not see a run" steps in 4.6. |
 | The **Actions** run shows a red cross. | Click the run. Click the failed job. Read the last lines. Make sure that step 4.2 shows **GitHub Actions**. |
 | `git push` fails with a message about `workflow`. | Your token has no **workflow** access. Do step 4.4 again. Select **workflow**. |
-| The app shows "Your session has ended. Sign in again." | Click **Sign in** in the menu and sign in. This happens after a password change, after 30 days, or when the setup key changes. |
+| The app shows "Your session has ended. Sign in again." | Click **Sign in** in the menu and sign in. This happens after 1 hour without use, 8 hours after the sign-in, after a password change, when the session was signed out from another device (**Settings > Sessions**), or when the setup key changes. Your data and changes that did not sync stay on the device. |
 | The app shows "The username or password is wrong." | Type the username in lowercase letters. Ask an administrator to reset your password (Part 6). |
 | The app shows "Too many failed attempts." | Wait 15 minutes. Then try again. |
 | The app shows "The setup key is wrong." | Paste your **Setup key** again. It must be the same value as the `API_TOKEN` secret (step 3.7). |

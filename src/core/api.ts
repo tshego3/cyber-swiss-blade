@@ -1,4 +1,4 @@
-import { isAdminUser, isModulePermission, isRoleRecord, isSessionResponse, type AdminUser, type ModulePermission, type RoleRecord, type SessionResponse } from '../../shared/auth';
+import { isAdminUser, isModulePermission, isRoleRecord, isSessionInfo, isSessionResponse, type AdminUser, type ModulePermission, type RoleRecord, type SessionInfo, type SessionResponse } from '../../shared/auth';
 import { isJsonObject, isRemoteRecord, type JsonObject, type JsonValue, type StatusResponse, type SyncRequest, type SyncResponse } from '../../shared/protocol';
 import { deleteMeta, getMeta, resetSyncState, setMeta } from './db';
 import type { ApiConfig } from './types';
@@ -106,6 +106,18 @@ export function postPassword(auth: ApiAuth, currentKey: string, newKey: string):
 export function putProfile(auth: ApiAuth, profile: JsonObject): Promise<SessionResponse> {
   return session(request(auth.baseUrl, 'PUT', '/auth/profile', profile, auth.token));
 }
+
+// The signed-in sessions of the user, and signing them out.
+export const sessions = {
+  list: (auth: ApiAuth): Promise<SessionInfo[]> => list(request(auth.baseUrl, 'GET', '/auth/sessions', undefined, auth.token), isSessionInfo),
+  // id "current" signs this device out.
+  end: async (auth: ApiAuth, id: string): Promise<void> => {
+    await request(auth.baseUrl, 'DELETE', `/auth/sessions/${encodeURIComponent(id)}`, undefined, auth.token);
+  },
+  endOthers: async (auth: ApiAuth): Promise<void> => {
+    await request(auth.baseUrl, 'DELETE', '/auth/sessions', undefined, auth.token);
+  },
+};
 
 export const admin = {
   users: (auth: ApiAuth): Promise<AdminUser[]> => list(request(auth.baseUrl, 'GET', '/admin/users', undefined, auth.token), isAdminUser),

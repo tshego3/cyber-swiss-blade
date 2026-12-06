@@ -6,6 +6,7 @@ import { httpError, text } from './http';
 import type { MongoDatabase } from './mongo/client';
 import { isMongoServerError } from './mongo/connection';
 import { newSalt, passwordVerifier } from './session';
+import { revokeSessions } from './sessions';
 import { DUPLICATE_KEY, deleteOne, findMany, insertOne, updateMany, updateOne } from './store';
 
 const SYSTEM_ROLE_RECORDS: readonly RoleRecord[] = [
@@ -78,6 +79,8 @@ async function editUser(database: MongoDatabase, context: AuthContext, id: strin
   }
   changes.tokenVersion = tokenVersion;
   await updateOne(database, USERS, { _id: id }, { $set: changes });
+  // A new token version ends every session of the user, so remove their records too.
+  if (tokenVersion !== user.tokenVersion) await revokeSessions(database, id, null);
   const updated = await loadUser(database, id);
   if (!updated) throw httpError(404, 'The user does not exist.');
   return toAdminUser(updated);

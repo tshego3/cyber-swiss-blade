@@ -7,6 +7,7 @@ import { emoPanel } from './emo-view';
 import type { Panel } from './panel';
 import { redactPanel } from './redact-view';
 import { uhmPanel } from './uhm-view';
+import { voicePanel } from './voice-view';
 import { vozPanel } from './voz-view';
 
 interface Tool {
@@ -22,6 +23,7 @@ const TOOLS: readonly [Tool, ...Tool[]] = [
   { id: 'voz', label: 'Voz', subtitle: 'Turn speech into text with a timing for every word.', create: vozPanel },
   { id: 'uhm', label: 'Uhm', subtitle: 'Find filler words in a recording.', create: uhmPanel },
   { id: 'clear', label: 'Clear', subtitle: 'Remove noise and echo from speech and master the loudness.', create: clearPanel },
+  { id: 'voice', label: 'Voice', subtitle: 'Speak your text in the voice of a short recording (Kyutai Pocket TTS).', create: voicePanel },
 ];
 
 export function mount(root: HTMLElement, context: ModuleContext): Unmount {

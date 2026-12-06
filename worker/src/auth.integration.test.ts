@@ -6,12 +6,14 @@ import { derivePasswordKey } from '../../shared/auth';
 import { handleAdmin } from './admin';
 import { authenticate, handleLogin, handleSetup, isSetupRequired, type AuthEnv } from './auth';
 import { parseMongoUri, withDatabase, type Connector, type MongoDatabase } from './mongo/client';
+import { listSessions, revokeSession, revokeSessions } from './sessions';
 import { handleSync } from './sync';
 
 const uri = process.env.MONGODB_TEST_URI ?? '';
 const database = `csb_test_auth_${Date.now()}`;
 const env: AuthEnv = { secret: 'integration-secret-0123456789abcdef', sessionSecret: 'integration-session-secret-0123456789', now: Date.now };
-const COLLECTIONS = ['auth_users', 'auth_meta', 'auth_roles', 'auth_permissions', 'timesheet_logs', 'quotation_clients'];
+const COLLECTIONS = ['auth_users', 'auth_meta', 'auth_roles', 'auth_permissions', 'auth_sessions', 'timesheet_logs', 'quotation_clients'];
+const DEVICE = { device: 'Chrome on Windows', location: 'Johannesburg, ZA' };
 
 const nodeConnector: Connector = (address, tls) => {
   const socket = tls ? connectTls({ host: address.host, port: address.port, servername: address.host }) : connectTcp({ host: address.host, port: address.port });
@@ -30,16 +32,16 @@ function entry(id: string): { id: string; updatedAt: string; deleted: boolean; d
 async function run(db: MongoDatabase): Promise<void> {
   expect(await isSetupRequired(db)).toBe(true);
   const adminKey = await derivePasswordKey('admin', 'admin password 123');
-  await expect(handleSetup(db, { setupKey: 'wrong', username: 'admin', displayName: 'Admin', passwordKey: adminKey }, env)).rejects.toMatchObject({ status: 403 });
-  const adminSession = await handleSetup(db, { setupKey: env.secret, username: 'admin', displayName: 'Admin', passwordKey: adminKey }, env);
+  await expect(handleSetup(db, { setupKey: 'wrong', username: 'admin', displayName: 'Admin', passwordKey: adminKey }, env, DEVICE)).rejects.toMatchObject({ status: 403 });
+  const adminSession = await handleSetup(db, { setupKey: env.secret, username: 'admin', displayName: 'Admin', passwordKey: adminKey }, env, DEVICE);
   expect(adminSession.grants.quotations).toEqual({ view: true, edit: true });
-  await expect(handleSetup(db, { setupKey: env.secret, username: 'other', displayName: 'Other', passwordKey: adminKey }, env)).rejects.toMatchObject({ status: 409 });
+  await expect(handleSetup(db, { setupKey: env.secret, username: 'other', displayName: 'Other', passwordKey: adminKey }, env, DEVICE)).rejects.toMatchObject({ status: 409 });
 
   const adminContext = await authenticate(db, withToken(adminSession.token), env);
   const devKey = await derivePasswordKey('dev', 'developer password 1');
   await handleAdmin(db, adminContext, 'POST', ['users'], () => Promise.resolve({ username: 'dev', displayName: 'Dev', email: '', phone: '', roles: [], passwordKey: devKey }), env.now());
-  await expect(handleLogin(db, { username: 'dev', passwordKey: adminKey }, env)).rejects.toMatchObject({ status: 401 });
-  const devSession = await handleLogin(db, { username: 'dev', passwordKey: devKey }, env);
+  await expect(handleLogin(db, { username: 'dev', passwordKey: adminKey }, env, DEVICE)).rejects.toMatchObject({ status: 401 });
+  const devSession = await handleLogin(db, { username: 'dev', passwordKey: devKey }, env, DEVICE);
   expect(devSession.grants).toEqual({ timesheet: { view: true, edit: true }, quotations: { view: false, edit: false } });
 
   const devContext = await authenticate(db, withToken(devSession.token), env);
@@ -53,8 +55,19 @@ async function run(db: MongoDatabase): Promise<void> {
   expect(adminPull.collections.timesheet_logs?.records.map((record) => [record.id, record.ownerId]).sort()).toEqual([['admin-1', adminContext.user.id], ['dev-1', devContext.user.id]]);
   await expect(handleSync(db, { collections: { quotation_clients: { since: '', changes: [] } } }, Date.now, asDev)).rejects.toMatchObject({ status: 403 });
 
-  for (let attempt = 0; attempt < 5; attempt += 1) await handleLogin(db, { username: 'dev', passwordKey: adminKey }, env).catch(() => undefined);
-  await expect(handleLogin(db, { username: 'dev', passwordKey: devKey }, env)).rejects.toMatchObject({ status: 429 });
+  // Sessions: two sign-ins of dev show as two sessions; signing one out ends its token at once.
+  const secondSession = await handleLogin(db, { username: 'dev', passwordKey: devKey }, env, { device: 'Safari on iOS', location: '' });
+  const secondContext = await authenticate(db, withToken(secondSession.token), env);
+  const listed = await listSessions(db, devContext.user.id, devContext.sessionId, env.now());
+  expect(listed.map((item) => [item.device, item.current]).sort()).toEqual([['Chrome on Windows', true], ['Safari on iOS', false]]);
+  await revokeSession(db, devContext.user.id, secondContext.sessionId);
+  await expect(authenticate(db, withToken(secondSession.token), env)).rejects.toMatchObject({ status: 401 });
+  await authenticate(db, withToken(devSession.token), env);
+  await revokeSessions(db, devContext.user.id, devContext.sessionId);
+  expect((await listSessions(db, devContext.user.id, devContext.sessionId, env.now())).length).toBe(1);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) await handleLogin(db, { username: 'dev', passwordKey: adminKey }, env, DEVICE).catch(() => undefined);
+  await expect(handleLogin(db, { username: 'dev', passwordKey: devKey }, env, DEVICE)).rejects.toMatchObject({ status: 429 });
 
   await handleAdmin(db, adminContext, 'PUT', ['users', devContext.user.id], () => Promise.resolve({ signOut: true }), env.now());
   await expect(authenticate(db, withToken(devSession.token), env)).rejects.toMatchObject({ status: 401 });

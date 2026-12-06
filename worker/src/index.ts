@@ -1,7 +1,8 @@
 import { connect } from 'cloudflare:sockets';
 import type { StatusResponse } from '../../shared/protocol';
 import { handleAdmin } from './admin';
-import { authenticate, handleLogin, handlePassword, handleProfile, handleSetup, isSetupRequired, sessionResponse, type AuthEnv } from './auth';
+import { authenticate, handleLogin, handlePassword, handleProfile, handleSetup, isSetupRequired, renewal, sessionResponse, type AuthEnv } from './auth';
+import { deviceInfo, listSessions, revokeSession, revokeSessions } from './sessions';
 import { httpError, isHttpError, json, readJson, readObject } from './http';
 import { parseMongoUri, withDatabase, type Connector, type MongoDatabase } from './mongo/client';
 import { handleSync, parseSyncRequest, type ValidationError } from './sync';
@@ -85,11 +86,22 @@ async function dispatch(database: MongoDatabase, request: Request, segments: rea
     const body: StatusResponse = { ok: true, database: database.name, serverTime: new Date(auth.now()).toISOString(), setupRequired: await isSetupRequired(database) };
     return body;
   }
-  if (method === 'POST' && path === 'auth/setup') return handleSetup(database, await readObject(request), auth);
-  if (method === 'POST' && path === 'auth/login') return handleLogin(database, await readObject(request), auth);
+  if (method === 'POST' && path === 'auth/setup') return handleSetup(database, await readObject(request), auth, deviceInfo(request));
+  if (method === 'POST' && path === 'auth/login') return handleLogin(database, await readObject(request), auth, deviceInfo(request));
 
   const context = await authenticate(database, request, auth);
-  if (method === 'GET' && path === 'auth/me') return sessionResponse(database, context.user, auth);
+  if (method === 'GET' && path === 'auth/me') return sessionResponse(database, context.user, auth, renewal(context));
+  if (method === 'GET' && path === 'auth/sessions') return listSessions(database, context.user.id, context.sessionId, auth.now());
+  // DELETE auth/sessions ends the other sessions. DELETE auth/sessions/current signs this device out.
+  if (method === 'DELETE' && path === 'auth/sessions') {
+    await revokeSessions(database, context.user.id, context.sessionId);
+    return { ok: true };
+  }
+  if (method === 'DELETE' && segments.length === 3 && segments[0] === 'auth' && segments[1] === 'sessions') {
+    const id = segments[2] === 'current' ? context.sessionId : (segments[2] ?? '');
+    await revokeSession(database, context.user.id, id);
+    return { ok: true };
+  }
   if (method === 'POST' && path === 'auth/password') return handlePassword(database, context, await readObject(request), auth);
   if (method === 'PUT' && path === 'auth/profile') return handleProfile(database, context, await readObject(request), auth);
   if (method === 'POST' && path === 'sync') {

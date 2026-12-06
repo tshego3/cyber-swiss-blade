@@ -15,7 +15,8 @@ import type { JsonObject } from '../../shared/protocol';
 import { bearerToken, httpError, text } from './http';
 import type { MongoDatabase } from './mongo/client';
 import { isMongoServerError } from './mongo/connection';
-import { issueToken, newSalt, passwordVerifier, sameSecret, verifyToken } from './session';
+import { issueToken, newSalt, passwordVerifier, sameSecret, tokenExpiry, verifyToken } from './session';
+import { createSession, loadSession, renewSession, revokeSessions, touchSession, type DeviceInfo } from './sessions';
 import { DUPLICATE_KEY, deleteOne, ensureUniqueIndex, findMany, findOne, insertOne, updateOne } from './store';
 
 export const USERS = 'auth_users';
@@ -53,7 +54,13 @@ export interface AuthContext {
   readonly user: UserDocument;
   readonly grants: Grants;
   readonly isAdmin: boolean;
+  // The sign-in time of the session. A renewed token keeps it.
+  readonly authTime: number;
+  readonly sessionId: string;
 }
+
+// A new sign-in makes a session record. A renewal keeps the session and, unless it is a new sign-in, its sign-in time.
+export type SessionStart = { readonly kind: 'new'; readonly device: DeviceInfo } | { readonly kind: 'renew'; readonly id: string; readonly authTime: number };
 
 export interface NewUser {
   readonly username: string;
@@ -119,16 +126,34 @@ export async function loadRoleMap(database: MongoDatabase): Promise<RoleMap> {
   return roleMap;
 }
 
-export async function sessionResponse(database: MongoDatabase, user: UserDocument, env: AuthEnv): Promise<SessionResponse> {
-  const issued = await issueToken(env.sessionSecret, user.id, user.tokenVersion, env.now());
+export async function sessionResponse(database: MongoDatabase, user: UserDocument, env: AuthEnv, start: SessionStart): Promise<SessionResponse> {
+  const now = env.now();
+  const authTime = start.kind === 'renew' ? start.authTime : now;
+  const expiresAt = tokenExpiry(now, authTime);
+  let sid: string;
+  if (start.kind === 'new') {
+    sid = await createSession(database, user.id, start.device, now, expiresAt);
+  } else {
+    sid = start.id;
+    await renewSession(database, sid, now, expiresAt);
+  }
+  const issued = await issueToken(env.sessionSecret, user.id, user.tokenVersion, now, authTime, sid);
   return { ...issued, user: toSessionUser(user), grants: grantsFor(user.roles, await loadRoleMap(database)) };
+}
+
+export function renewal(context: AuthContext): SessionStart {
+  return { kind: 'renew', id: context.sessionId, authTime: context.authTime };
 }
 
 export async function authenticate(database: MongoDatabase, request: Request, env: AuthEnv): Promise<AuthContext> {
   const payload = await verifyToken(env.sessionSecret, bearerToken(request), env.now());
   const user = payload ? await loadUser(database, payload.sub) : null;
   if (!payload || !user || user.disabled || user.tokenVersion !== payload.ver) throw httpError(401, 'Your session has ended. Sign in again.');
-  return { user, grants: grantsFor(user.roles, await loadRoleMap(database)), isAdmin: isAdministrator(user.roles) };
+  // A session that the user signed out on another device has no record.
+  const session = await loadSession(database, payload.sid, user.id);
+  if (!session) throw httpError(401, 'Your session has ended. Sign in again.');
+  await touchSession(database, session, env.now());
+  return { user, grants: grantsFor(user.roles, await loadRoleMap(database)), isAdmin: isAdministrator(user.roles), authTime: payload.auth, sessionId: session.id };
 }
 
 export async function isSetupRequired(database: MongoDatabase): Promise<boolean> {
@@ -163,7 +188,7 @@ export async function createUser(database: MongoDatabase, input: NewUser, now: n
   return user;
 }
 
-export async function handleSetup(database: MongoDatabase, body: JsonObject, env: AuthEnv): Promise<SessionResponse> {
+export async function handleSetup(database: MongoDatabase, body: JsonObject, env: AuthEnv, device: DeviceInfo): Promise<SessionResponse> {
   if (!(await sameSecret(env.secret, text(body, 'setupKey', 512)))) throw httpError(403, 'The setup key is wrong.');
   const input: NewUser = {
     username: readUsername(body),
@@ -179,15 +204,19 @@ export async function handleSetup(database: MongoDatabase, body: JsonObject, env
     if (isMongoServerError(error) && error.code === DUPLICATE_KEY) throw httpError(409, 'Setup is already complete. Sign in instead.');
     throw error;
   }
+  let user: UserDocument | null = null;
   try {
-    return await sessionResponse(database, await createUser(database, input, env.now()), env);
+    user = await createUser(database, input, env.now());
+    return await sessionResponse(database, user, env, { kind: 'new', device });
   } catch (error) {
+    // Undo the whole setup, also the administrator, so the same setup can run again.
+    if (user) await deleteOne(database, USERS, { _id: user.id }).catch((cleanup: unknown) => console.error('Setup cleanup failed', cleanup));
     await deleteOne(database, META, { _id: SETUP_ID });
     throw error;
   }
 }
 
-export async function handleLogin(database: MongoDatabase, body: JsonObject, env: AuthEnv): Promise<SessionResponse> {
+export async function handleLogin(database: MongoDatabase, body: JsonObject, env: AuthEnv, device: DeviceInfo): Promise<SessionResponse> {
   const username = text(body, 'username', 64).toLowerCase();
   const passwordKey = body.passwordKey;
   if (typeof passwordKey !== 'string' || !PASSWORD_KEY_PATTERN.test(passwordKey)) throw httpError(401, WRONG_LOGIN);
@@ -206,7 +235,7 @@ export async function handleLogin(database: MongoDatabase, body: JsonObject, env
   }
   if (user.disabled) throw httpError(403, 'This account is disabled. Ask an administrator.');
   if (user.failedLogins > 0 || user.lockedUntil) await updateOne(database, USERS, { _id: user.id }, { $set: { failedLogins: 0, lockedUntil: '' } });
-  return sessionResponse(database, user, env);
+  return sessionResponse(database, user, env, { kind: 'new', device });
 }
 
 export async function handlePassword(database: MongoDatabase, context: AuthContext, body: JsonObject, env: AuthEnv): Promise<SessionResponse> {
@@ -217,11 +246,13 @@ export async function handlePassword(database: MongoDatabase, context: AuthConte
   const tokenVersion = context.user.tokenVersion + 1;
   const verifier = await passwordVerifier(salt, newKey);
   await updateOne(database, USERS, { _id: context.user.id }, { $set: { salt, verifier, tokenVersion } });
-  return sessionResponse(database, { ...context.user, salt, verifier, tokenVersion }, env);
+  // The new password ends the other sessions. This one stays, with a new sign-in time: the user typed the password.
+  await revokeSessions(database, context.user.id, context.sessionId);
+  return sessionResponse(database, { ...context.user, salt, verifier, tokenVersion }, env, { kind: 'renew', id: context.sessionId, authTime: env.now() });
 }
 
 export async function handleProfile(database: MongoDatabase, context: AuthContext, body: JsonObject, env: AuthEnv): Promise<SessionResponse> {
   const profile = { displayName: text(body, 'displayName', 80), email: text(body, 'email', 120, false), phone: text(body, 'phone', 40, false) };
   await updateOne(database, USERS, { _id: context.user.id }, { $set: profile });
-  return sessionResponse(database, { ...context.user, ...profile }, env);
+  return sessionResponse(database, { ...context.user, ...profile }, env, renewal(context));
 }

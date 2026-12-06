@@ -34,6 +34,14 @@ export async function deleteOne(database: MongoDatabase, collection: string, fil
   checkWrite(await database.command({ delete: collection, deletes: [{ q: filter, limit: 1 }] }));
 }
 
+export async function deleteMany(database: MongoDatabase, collection: string, filter: BsonDocument): Promise<void> {
+  checkWrite(await database.command({ delete: collection, deletes: [{ q: filter, limit: 0 }] }));
+}
+
+export async function ensureIndex(database: MongoDatabase, collection: string, field: string): Promise<void> {
+  await database.command({ createIndexes: collection, indexes: [{ key: { [field]: 1 }, name: `${field}_1` }] });
+}
+
 export async function ensureUniqueIndex(database: MongoDatabase, collection: string, field: string): Promise<void> {
   await database.command({ createIndexes: collection, indexes: [{ key: { [field]: 1 }, name: `${field}_unique`, unique: true }] });
 }
