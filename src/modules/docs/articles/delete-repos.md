@@ -145,4 +145,6 @@ fi
 ## Related links
 
 - [Download all your GitHub gists as Markdown files](doc:download-gists)
+- [Archive selected GitHub repositories](doc:archive-repos)
+- [Remove releases, deployments, and packages from GitHub repositories](doc:clean-repos)
 - [GitHub REST API: repositories](https://docs.github.com/en/rest/repos/repos)
