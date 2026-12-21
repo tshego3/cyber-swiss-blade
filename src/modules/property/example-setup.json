@@ -1,0 +1,171 @@
+{
+  "taxYear": 2027,
+  "taxYearStartMonth": 3,
+  "incomeBands": [
+    {
+      "from": 0,
+      "rate": 18
+    },
+    {
+      "from": 245100,
+      "rate": 26
+    },
+    {
+      "from": 383100,
+      "rate": 31
+    },
+    {
+      "from": 530200,
+      "rate": 36
+    },
+    {
+      "from": 695800,
+      "rate": 39
+    },
+    {
+      "from": 887000,
+      "rate": 41
+    },
+    {
+      "from": 1878600,
+      "rate": 45
+    }
+  ],
+  "primaryRebate": 17820,
+  "secondaryRebate": 9765,
+  "tertiaryRebate": 3249,
+  "secondaryRebateAge": 65,
+  "tertiaryRebateAge": 75,
+  "medicalCreditMain": 376,
+  "medicalCreditFirst": 376,
+  "medicalCreditOther": 254,
+  "additionalMedicalMultiple": 4,
+  "additionalMedicalRate": 25,
+  "additionalMedicalIncomePercent": 7.5,
+  "additionalMedicalSeniorMultiple": 3,
+  "additionalMedicalSeniorRate": 33.3,
+  "retirementPercentCap": 27.5,
+  "retirementRandCap": 430000,
+  "interestExemption": 23800,
+  "interestExemptionSenior": 34500,
+  "provisionalThreshold": 30000,
+  "provisionalPenaltyRate": 20,
+  "provisionalLowerPercent": 90,
+  "provisionalUpperPercent": 80,
+  "provisionalIncomeLimit": 1000000,
+  "lastAssessedTaxableIncome": 531000,
+  "lastAssessedTaxYear": 2026,
+  "basicAmountUpliftPercent": 8,
+  "irp6EstimatePercent": 100,
+  "irp6PaidPercent": 100,
+  "latePaymentPenaltyPercent": 10,
+  "irp6PaymentRule": true,
+  "cgtInclusionRate": 40,
+  "cgtAnnualExclusion": 50000,
+  "firstIrp6Month": 8,
+  "voluntaryPaymentMonth": 9,
+  "uifPercent": 1,
+  "uifCeiling": 17712,
+  "vatPercent": 15,
+  "transferDutyBands": [
+    {
+      "from": 0,
+      "rate": 0
+    },
+    {
+      "from": 1210000,
+      "rate": 3
+    },
+    {
+      "from": 1663800,
+      "rate": 6
+    },
+    {
+      "from": 2329300,
+      "rate": 8
+    },
+    {
+      "from": 2994800,
+      "rate": 11
+    },
+    {
+      "from": 13310000,
+      "rate": 13
+    }
+  ],
+  "age": 30,
+  "medicalDependants": 0,
+  "hasDisability": false,
+  "outOfPocketMedical": 0,
+  "monthlySalary": 50500,
+  "otherMonthlyTaxable": 0,
+  "pensionContribution": 3800,
+  "medicalContribution": 2950,
+  "employerMedicalBenefit": 0,
+  "employerRetirementBenefit": 0,
+  "annualInterestEarned": 0,
+  "repoRate": 7.25,
+  "primeSpread": 3.5,
+  "vehicleMargin": 2,
+  "extraMonthlyPayment": 1000,
+  "placementFeeMonths": 1,
+  "renewalFeeMonths": 0.5,
+  "leaseDepositMonths": 1,
+  "leaseDepositMaxMonths": 2,
+  "projectionYears": 5,
+  "rentEscalation": 10,
+  "costEscalation": 8,
+  "propertyGrowth": 6,
+  "callAccountRate": 7,
+  "targetYieldMin": 10,
+  "targetYieldMax": 12,
+  "maxInstalmentToIncome": 30,
+  "bankRentCountedPercent": 0,
+  "targetDscr": 1.25,
+  "targetReturn": 12,
+  "refinanceYear": 5,
+  "refinanceLtv": 80,
+  "refinanceLtvMax": 90,
+  "valuationFee": 4000,
+  "vehiclePrice": 300000,
+  "vehicleTermMonths": 60,
+  "sellingCommissionPercent": 7.5,
+  "raMonthlyContribution": 2250,
+  "savingsRate": 9,
+  "inflationRate": 4.5,
+  "holdYears": 10,
+  "investTaxFree": true,
+  "stressStepPercent": 1,
+  "stressSteps": 3,
+  "properties": [
+    {
+      "id": "property-1",
+      "name": "Example apartment",
+      "status": "owned",
+      "sellingPrice": 979900,
+      "incentivePercent": 5,
+      "sellerVatRegistered": true,
+      "depositPercent": 0,
+      "reservationFee": 10000,
+      "developerPaysFees": true,
+      "attorneyFees": 18000,
+      "bondRegistrationFees": 16000,
+      "deedsFees": 1200,
+      "otherFees": 800,
+      "primeMargin": 0,
+      "bondTermMonths": 240,
+      "bondStart": "2026-03",
+      "rentStart": "2026-03",
+      "monthlyRent": 10000,
+      "vacancyMonths": 0,
+      "agentFeePercent": 8,
+      "levies": 1741.39,
+      "rates": 720,
+      "contentsInsurance": 150,
+      "bondCover": 350,
+      "annualRepairs": 0,
+      "annualOtherDeductible": 0,
+      "improvementsCost": 0
+    }
+  ]
+}
