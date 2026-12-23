@@ -205,3 +205,68 @@ describe('projection and monthly tax', () => {
     expect(plan.months[11]?.saved).toBeCloseTo(0, 2);
   });
 });
+
+describe('payslip', () => {
+  it('taxes company contributions such as GAP cover without paying them out', () => {
+    const plain = payslip(setup);
+    const withCover = payslip(at({ employerTaxableContributions: 200 }));
+    expect(withCover.remuneration).toBe(plain.remuneration + 2_400);
+    expect(withCover.monthlyPaye).toBeCloseTo(plain.monthlyPaye + 200 * 0.26, 1);
+    expect(withCover.cash).toBe(plain.cash);
+  });
+
+  it('takes deductions after tax, such as an advance, from the take-home pay only', () => {
+    const plain = payslip(setup);
+    const withAdvance = payslip(at({ otherNetDeductions: 1_000 }));
+    expect(withAdvance.monthlyPaye).toBe(plain.monthlyPaye);
+    expect(withAdvance.netPay).toBe(plain.netPay - 1_000);
+  });
+
+  it('gives the same PAYE when the year to date matches the monthly figures', () => {
+    const plain = payslip(setup);
+    const ytd = payslip(at({ ytdTaxYear: YEAR, ytdMonths: 4, ytdRemuneration: plain.monthlyRemuneration * 4, ytdRetirementDeductions: 3_375 * 4, ytdTaxPaid: plain.monthlyPaye * 4 }), YEAR);
+    expect(ytd.annualPaye).toBeCloseTo(plain.annualPaye, 0);
+    expect(ytd.monthlyPaye).toBeCloseTo(plain.monthlyPaye, 1);
+  });
+
+  it('recovers a higher year to date over the months still to come, as payroll does', () => {
+    const plain = payslip(setup);
+    const bonus = payslip(at({ ytdTaxYear: YEAR, ytdMonths: 6, ytdRemuneration: plain.monthlyRemuneration * 6 + 20_000, ytdRetirementDeductions: 3_375 * 6, ytdTaxPaid: plain.monthlyPaye * 6 }), YEAR);
+    expect(bonus.annualPaye).toBeCloseTo(plain.annualPaye + 20_000 * 0.26, 0);
+    expect(bonus.monthlyPaye).toBeGreaterThan(plain.monthlyPaye);
+    expect(bonus.projected).toHaveLength(6);
+    expect(bonus.projected.reduce((sum, paye) => sum + paye, 0) + bonus.ytdTaxPaid).toBeCloseTo(bonus.annualPaye, 2);
+  });
+
+  it('taxes a bonus in full in its month, without annualising it, as payroll does', () => {
+    const plain = payslip(setup);
+    const regular = { ytdTaxYear: YEAR, ytdMonths: 6, ytdRetirementDeductions: 3_375 * 6, ytdTaxPaid: plain.monthlyPaye * 6 + 20_000 * 0.26 };
+    const bonus = payslip(at({ ...regular, ytdRemuneration: plain.monthlyRemuneration * 6 + 20_000, ytdAnnualPayments: 20_000 }), YEAR);
+    expect(bonus.ytdTaxDue).toBeCloseTo(plain.monthlyPaye * 6 + 20_000 * 0.26, 0);
+    expect(bonus.monthlyPaye).toBeCloseTo(plain.monthlyPaye, 0);
+    expect(bonus.annualPaye).toBeCloseTo(plain.annualPaye + 20_000 * 0.26, 0);
+  });
+
+  it('shows the average PAYE already paid for the months in the year to date', () => {
+    const plain = payslip(setup);
+    const ytd = at({ ytdTaxYear: YEAR, ytdMonths: 6, ytdRemuneration: plain.monthlyRemuneration * 6 + 20_000, ytdRetirementDeductions: 3_375 * 6, ytdTaxPaid: 30_000 });
+    const plan = monthlyTax(ytd, YEAR);
+    expect(plan.months[0]?.paye).toBe(5_000);
+    expect(plan.months[5]?.paye).toBe(5_000);
+    expect(plan.months[6]?.paye).toBe(plan.year.slip.monthlyPaye);
+  });
+
+  it('uses the tax paid as the IRP5 figure once all 12 months are paid, and only for the payslip year', () => {
+    const full = at({ ytdTaxYear: YEAR, ytdMonths: 12, ytdRemuneration: 360_000, ytdRetirementDeductions: 40_500, ytdTaxPaid: 41_000 });
+    expect(payslip(full, YEAR).annualPaye).toBe(41_000);
+    expect(payslip(full, YEAR + 1).annualPaye).toBeCloseTo(payslip(setup, YEAR + 1).annualPaye, 2);
+  });
+
+  it('checks this month against the payslip from the tax due to date and the tax paid before it', () => {
+    const plain = payslip(setup);
+    const month = at({ ytdTaxYear: YEAR, ytdMonths: 4, ytdRemuneration: plain.monthlyRemuneration * 4, ytdRetirementDeductions: 3_375 * 4, ytdTaxPaid: plain.monthlyPaye * 4, ytdThisMonthPaye: plain.monthlyPaye });
+    const slip = payslip(month, YEAR);
+    expect(slip.ytdTaxDue).toBeCloseTo(plain.monthlyPaye * 4, 1);
+    expect(slip.thisMonthPaye).toBeCloseTo(plain.monthlyPaye, 1);
+  });
+});

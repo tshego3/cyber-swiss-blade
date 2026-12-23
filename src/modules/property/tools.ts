@@ -432,10 +432,17 @@ export interface AnnuitySaving {
   readonly netCost: number;
 }
 
-// A retirement annuity paid outside payroll lowers the tax on assessment, up to the deduction limit.
+// A retirement annuity paid outside payroll lowers the tax on assessment, up to the deduction limit. It counts for
+// the whole year, so the months already in the payslip year to date get it too.
 export function annuitySaving(setup: PropertySetup, year: number, ledger: Ledger = EMPTY_LEDGER): AnnuitySaving {
   const before = taxYear(setup, year, ledger);
-  const after = taxYear({ ...setup, pensionContribution: setup.pensionContribution + setup.raMonthlyContribution }, year, ledger);
+  const ytdMonths = year === setup.ytdTaxYear ? setup.ytdMonths : 0;
+  const withAnnuity: PropertySetup = {
+    ...setup,
+    pensionContribution: setup.pensionContribution + setup.raMonthlyContribution,
+    ytdRetirementDeductions: setup.ytdRetirementDeductions + setup.raMonthlyContribution * ytdMonths,
+  };
+  const after = taxYear(withAnnuity, year, ledger);
   const annualContribution = round2(setup.raMonthlyContribution * 12);
   const taxSaving = round2(before.assessment.total - after.assessment.total);
   return {

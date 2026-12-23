@@ -434,6 +434,13 @@ export function taxableInterest(setup: PropertySetup): number {
 }
 
 export interface Payslip {
+  readonly monthlyRemuneration: number;
+  readonly ytdMonths: number;
+  readonly ytdTaxPaid: number;
+  readonly ytdTaxDue: number;
+  readonly thisMonthPaye: number;
+  readonly payslipPaye: number;
+  readonly projected: readonly number[];
   readonly remuneration: number;
   readonly contributions: number;
   readonly retirementCap: number;
@@ -450,31 +457,79 @@ export interface Payslip {
   readonly netPay: number;
 }
 
-// The annualised PAYE on salary only, in six steps.
-export function payslip(setup: PropertySetup): Payslip {
-  const remuneration = (setup.monthlySalary + setup.otherMonthlyTaxable + setup.employerMedicalBenefit + setup.employerRetirementBenefit) * 12;
-  const contributions = (setup.pensionContribution + setup.employerRetirementBenefit) * 12;
-  const retirementCap = Math.min((setup.retirementPercentCap / 100) * remuneration, setup.retirementRandCap);
-  const retirementDeduction = Math.min(contributions, retirementCap);
-  const taxable = Math.max(0, remuneration - retirementDeduction);
+interface PayeYear {
+  readonly retirementCap: number;
+  readonly retirementDeduction: number;
+  readonly taxable: number;
+  readonly tax: number;
+  readonly liability: number;
+}
+
+// The payroll calculation for one month: the regular earnings to date are turned into an annual equivalent (to the
+// rand), annual payments such as a bonus are added as they are, and the total is taxed less the rebates and medical credits.
+function payeYear(setup: PropertySetup, remuneration: number, contributions: number, months: number, annualPayments = 0): PayeYear {
+  const annual = (amount: number): number => (amount * 12) / months;
+  const annualRemuneration = annual(remuneration - annualPayments) + annualPayments;
+  const retirementCap = Math.min((setup.retirementPercentCap / 100) * annualRemuneration, setup.retirementRandCap);
+  const retirementDeduction = Math.min(annual(contributions), retirementCap);
+  const taxable = Math.max(0, Math.round(annualRemuneration - retirementDeduction));
   const tax = bandTax(taxable, setup.incomeBands);
-  const rebate = annualRebate(setup);
-  const medicalCreditMonthly = monthlyMedicalCredit(setup);
-  const annualPaye = Math.max(0, tax - rebate - medicalCreditMonthly * 12);
-  const monthlyPaye = round2(annualPaye / 12);
+  const liability = Math.max(0, tax - annualRebate(setup) - monthlyMedicalCredit(setup) * 12);
+  return { retirementCap, retirementDeduction, taxable, tax, liability };
+}
+
+// The tax due to date is that share of the year on the regular earnings, plus the full tax on the annual payments.
+function taxDueToDate(setup: PropertySetup, remuneration: number, contributions: number, months: number, annualPayments: number): number {
+  const regular = payeYear(setup, remuneration - annualPayments, contributions, months).liability;
+  const withAnnual = annualPayments > 0 ? payeYear(setup, remuneration, contributions, months, annualPayments).liability : regular;
+  return round2((regular * months) / 12 + Math.max(0, withAnnual - regular));
+}
+
+// PAYE as Sage and other payroll systems work it out: each month the tax due on the earnings to date, less the tax
+// already paid. With a payslip year to date, the months after it continue from the tax actually paid.
+export function payslip(setup: PropertySetup, taxYearEnd = setup.ytdTaxYear): Payslip {
+  const monthlyRemuneration = setup.monthlySalary + setup.otherMonthlyTaxable + setup.employerMedicalBenefit + setup.employerRetirementBenefit + setup.employerTaxableContributions;
+  const monthlyContributions = setup.pensionContribution + setup.employerRetirementBenefit;
+  const done = taxYearEnd === setup.ytdTaxYear ? setup.ytdMonths : 0;
+  const ytdRemuneration = done > 0 ? setup.ytdRemuneration : 0;
+  const ytdAnnualPayments = done > 0 ? Math.min(setup.ytdAnnualPayments, ytdRemuneration) : 0;
+  const ytdContributions = done > 0 ? setup.ytdRetirementDeductions : 0;
+  const ytdTaxPaid = done > 0 ? setup.ytdTaxPaid : 0;
+  const payslipPaye = done > 0 ? setup.ytdThisMonthPaye : 0;
+  const ytdTaxDue = done > 0 ? taxDueToDate(setup, ytdRemuneration, ytdContributions, done, ytdAnnualPayments) : 0;
+  const thisMonthPaye = done > 0 ? round2(Math.max(0, ytdTaxDue - (ytdTaxPaid - payslipPaye))) : 0;
+  const projected: number[] = [];
+  let paid = ytdTaxPaid;
+  for (let month = done + 1; month <= 12; month += 1) {
+    const due = taxDueToDate(setup, ytdRemuneration + monthlyRemuneration * (month - done), ytdContributions + monthlyContributions * (month - done), month, ytdAnnualPayments);
+    const paye = round2(Math.max(0, due - paid));
+    projected.push(paye);
+    paid = round2(paid + paye);
+  }
+  const remuneration = ytdRemuneration + monthlyRemuneration * (12 - done);
+  const contributions = ytdContributions + monthlyContributions * (12 - done);
+  const year = payeYear(setup, remuneration, contributions, 12, ytdAnnualPayments);
+  const monthlyPaye = projected[0] ?? round2(ytdTaxPaid / 12);
   const cash = setup.monthlySalary + setup.otherMonthlyTaxable;
   const uif = round2((Math.min(cash, setup.uifCeiling) * setup.uifPercent) / 100);
-  const deductions = round2(monthlyPaye + uif + setup.pensionContribution + setup.medicalContribution);
+  const deductions = round2(monthlyPaye + uif + setup.pensionContribution + setup.medicalContribution + setup.otherNetDeductions);
   return {
+    monthlyRemuneration,
+    ytdMonths: done,
+    ytdTaxPaid,
+    ytdTaxDue,
+    thisMonthPaye,
+    payslipPaye,
+    projected,
     remuneration,
     contributions,
-    retirementCap,
-    retirementDeduction,
-    taxable,
-    tax,
-    rebate,
-    medicalCreditMonthly,
-    annualPaye,
+    retirementCap: year.retirementCap,
+    retirementDeduction: year.retirementDeduction,
+    taxable: year.taxable,
+    tax: year.tax,
+    rebate: annualRebate(setup),
+    medicalCreditMonthly: monthlyMedicalCredit(setup),
+    annualPaye: paid,
     monthlyPaye,
     uif,
     cash,
@@ -536,7 +591,7 @@ export interface TaxYear {
 
 // The ITR12 for one tax year: salary plus the rental profit or loss of every property, less the PAYE.
 export function taxYear(setup: PropertySetup, taxYearEnd: number, ledger: Ledger = EMPTY_LEDGER, properties = ownedProperties(setup)): TaxYear {
-  const slip = payslip(setup);
+  const slip = payslip(setup, taxYearEnd);
   const portfolio = portfolioYear(setup, taxYearEnd, ledger, properties);
   const interest = taxableInterest(setup);
   const result = assessment(setup, slip, portfolio.profit, interest);
@@ -643,7 +698,9 @@ export function monthlyTax(setup: PropertySetup, taxYearEnd: number, ledger: Led
     saved = round2(saved + setAside - payToSars);
     const flow = monthCashFlow(figures);
     const calendar = monthOfTaxYear(taxYearEnd, setup.taxYearStartMonth, offset);
-    return { label: monthLabel(calendar), cashFlow: flow, paye: year.slip.monthlyPaye, setAside, payToSars, saved, leftAfterTax: round2(flow - setAside) };
+    // Months in the payslip year to date show the average PAYE already withheld; the rest show the PAYE still to come.
+    const paye = offset < year.slip.ytdMonths ? round2(year.slip.ytdTaxPaid / year.slip.ytdMonths) : (year.slip.projected[offset - year.slip.ytdMonths] ?? year.slip.monthlyPaye);
+    return { label: monthLabel(calendar), cashFlow: flow, paye, setAside, payToSars, saved, leftAfterTax: round2(flow - setAside) };
   });
   const paidInYear = round2([...payments.values()].reduce((sum, amount) => sum + amount, 0));
   return { year, months, setAsideTotal: total, paidInYear, dueAfterYear: round2(total - paidInYear) };

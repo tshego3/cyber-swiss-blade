@@ -71,29 +71,47 @@ export function taxView(context: PropertyContext, yearValue: string | undefined)
     ]),
     collapsible('Monthly PAYE on your salary', 'Six steps. PAYE includes only your salary. Your employer does not know about your rent.', [
       ledger('PAYE', [
-        money('1. Annual remuneration (cash pay + fringe benefits) x 12', slip.remuneration),
-        money('2. Retirement contributions x 12', slip.contributions, 'sub'),
+        slip.ytdMonths > 0
+          ? money(`1. Annual remuneration: ${slip.ytdMonths} months so far + ${12 - slip.ytdMonths} x ${formatRand(slip.monthlyRemuneration)}`, slip.remuneration)
+          : money(`1. Annual remuneration: ${formatRand(slip.monthlyRemuneration)} x 12 (cash pay, fringe benefits, taxable company contributions)`, slip.remuneration),
+        money('2. Retirement contributions, yours and your employer\u2019s', slip.contributions, 'sub'),
         money(`   Limit: ${formatPercent(setup.retirementPercentCap, 1)} of remuneration, at most ${formatRand(setup.retirementRandCap)}`, slip.retirementCap, 'sub'),
         money('   Retirement deduction (the lower amount)', -slip.retirementDeduction),
         money('3. Taxable income from salary', slip.taxable, 'total'),
         money('4. Tax on the taxable income', slip.tax),
         money(setup.age >= setup.secondaryRebateAge ? 'Rebates for your age' : 'Primary rebate', -slip.rebate),
         money(`Medical tax credit (${formatRand(slip.medicalCreditMonthly)} x 12)`, -credits),
-        money('5. Annual PAYE', slip.annualPaye, 'total'),
-        money('6. Monthly PAYE', slip.monthlyPaye, 'total'),
-      ]),
+        money('5. PAYE for the year', slip.annualPaye, 'total'),
+        slip.ytdMonths > 0 ? money(`   Tax paid in the first ${slip.ytdMonths} months`, slip.ytdTaxPaid, 'sub') : null,
+        money(slip.ytdMonths > 0 && slip.ytdMonths < 12 ? '6. PAYE next month' : '6. Monthly PAYE', slip.monthlyPaye, 'total'),
+      ].filter((line) => line !== null)),
       ledger('Take-home pay', [
         money('Cash salary and other taxable pay', slip.cash),
         money('Less: PAYE', -slip.monthlyPaye),
         money(`Less: UIF (${formatPercent(setup.uifPercent, 0)} up to ${formatRand(setup.uifCeiling)})`, -slip.uif),
         money('Less: pension', -setup.pensionContribution),
         money('Less: medical aid', -setup.medicalContribution),
+        setup.otherNetDeductions > 0 ? money('Less: deductions after tax', -setup.otherNetDeductions) : null,
         money('Take-home pay', slip.netPay, 'total'),
-      ]),
+      ].filter((line) => line !== null)),
+      slip.ytdMonths > 0
+        ? ledger('Check against your payslip', [
+            money(`Tax due to date (${slip.ytdMonths} months)`, slip.ytdTaxDue),
+            money('Tax Paid on your payslip', slip.ytdTaxPaid),
+            money('Difference', slip.ytdTaxDue - slip.ytdTaxPaid, 'sub'),
+            slip.payslipPaye > 0 ? money('PAYE this month, as calculated', slip.thisMonthPaye) : null,
+            slip.payslipPaye > 0 ? money('Pay as you Earn on your payslip', slip.payslipPaye) : null,
+            slip.payslipPaye > 0 ? money('Difference', slip.thisMonthPaye - slip.payslipPaye, 'sub') : null,
+            ...slip.projected.map((paye, index) => money(`PAYE in month ${slip.ytdMonths + index + 1}`, paye, 'sub')),
+          ].filter((line) => line !== null))
+        : null,
+      slip.ytdMonths > 0 && Math.abs(slip.ytdTaxDue - slip.ytdTaxPaid) > 1
+        ? notice('warn', 'The tax due to date differs from your payslip by more than R1. Check the year-to-date figures in Setup, and the taxable company contributions.')
+        : null,
       slip.contributions > slip.retirementDeduction
         ? notice('info', `Your retirement contributions are ${formatRand(slip.contributions - slip.retirementDeduction)} above the limit. SARS carries the excess forward to the next tax year.`)
         : null,
-      notice('info', 'Payroll uses the SARS monthly method, so your payslip can differ slightly. Use the IRP5 figure on your return.'),
+      notice('info', slip.ytdMonths > 0 ? 'PAYE is worked out as payroll does: each month the earnings to date become an annual figure, and the tax due to date less the tax already paid is that month\u2019s PAYE. A bonus is taxed in full in the month it is paid; a higher regular amount, such as an incentive, raises the PAYE of the months after it. Use the IRP5 figure on your return.' : 'Payroll works out PAYE each month from your earnings to date. Enter your payslip year to date in Setup to match your payslip. Use the IRP5 figure on your return.'),
     ]),
     section('Rental income for your tax return', rental.recordedMonths > 0 ? `${rental.recordedMonths} property months come from Income & expenses; the others are estimates. Use the bank\u2019s interest certificates on your return.` : 'All months are estimates. Record your statements in Income & expenses to replace them.', [
       schedule.table,

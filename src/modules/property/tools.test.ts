@@ -134,6 +134,11 @@ describe('bond decisions', () => {
     expect(annuitySaving(setup, YEAR).taxSaving).toBeCloseTo(12_000 * 0.26, 0);
   });
 
+  it('counts the retirement annuity for the whole year when a payslip year to date is entered', () => {
+    const ytd = at({ ytdTaxYear: YEAR, ytdMonths: 10, ytdRemuneration: 30_000 * 10, ytdRetirementDeductions: 3_375 * 10, ytdTaxPaid: 0 });
+    expect(annuitySaving(ytd, YEAR).taxSaving).toBeCloseTo(12_000 * 0.26, 0);
+  });
+
   it('compares vehicle finance with the access bond', () => {
     const result = vehicleCompare(setup, { ...HOME, primeMargin: -2.5 });
     expect(result.standard.instalment).toBe(6_787.59);

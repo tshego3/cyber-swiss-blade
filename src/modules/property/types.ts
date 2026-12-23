@@ -124,6 +124,15 @@ export type PropertySetup = {
   readonly medicalContribution: number;
   readonly employerMedicalBenefit: number;
   readonly employerRetirementBenefit: number;
+  readonly employerTaxableContributions: number;
+  readonly otherNetDeductions: number;
+  readonly ytdTaxYear: number;
+  readonly ytdMonths: number;
+  readonly ytdRemuneration: number;
+  readonly ytdAnnualPayments: number;
+  readonly ytdRetirementDeductions: number;
+  readonly ytdTaxPaid: number;
+  readonly ytdThisMonthPaye: number;
   readonly annualInterestEarned: number;
   readonly repoRate: number;
   readonly primeSpread: number;
@@ -212,6 +221,15 @@ export const SETUP_SHAPE: ShapeOf<PropertySetup> = {
   medicalContribution: 'number',
   employerMedicalBenefit: 'number',
   employerRetirementBenefit: 'number',
+  employerTaxableContributions: 'number',
+  otherNetDeductions: 'number',
+  ytdTaxYear: 'number',
+  ytdMonths: 'number',
+  ytdRemuneration: 'number',
+  ytdAnnualPayments: 'number',
+  ytdRetirementDeductions: 'number',
+  ytdTaxPaid: 'number',
+  ytdThisMonthPaye: 'number',
   annualInterestEarned: 'number',
   repoRate: 'number',
   primeSpread: 'number',

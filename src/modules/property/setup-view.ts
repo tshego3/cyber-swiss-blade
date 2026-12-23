@@ -17,7 +17,7 @@ export function preview(setup: PropertySetup, ledger: Ledger, year: number): HTM
   return stats([
     { label: 'Properties you own', value: String(owned.length) },
     { label: 'Bonds / month', value: formatRand(owned.reduce((sum, property) => sum + purchase(setup, property).instalment, 0)) },
-    { label: 'Monthly PAYE', value: formatRand(payslip(setup).monthlyPaye) },
+    { label: 'Monthly PAYE', value: formatRand(payslip(setup, year).monthlyPaye) },
     { label: `Rental profit (${year})`, value: formatRand(tax.portfolio.profit) },
     { label: 'Tax savings / month', value: formatRand(savings) },
     { label: 'Net effect on salary / month', value: formatRand(net), tone: net >= 0 ? 'ok' : 'warn' },
