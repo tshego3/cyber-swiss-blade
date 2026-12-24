@@ -7,6 +7,9 @@ Cyber Swiss Blade is a set of developer tools in one app. You can install it on 
 | Timesheet | Your weekly Agile Report. You log work items, meetings, notes, and leave per day. Each work item summary shows its character and whitespace count (spaces, tabs, and line breaks). The app merges each day into one report row and exports the year to Excel. | On the device. It syncs to MongoDB. Each person sees only their own timesheet. |
 | Quotations | Quotes, deposit invoices, final invoices, payments, clients, and a service catalogue. You can print each document to PDF. | On the device. It syncs to MongoDB. Shared by the people who have access. |
 | Repository manager | Notes, nexuses (links with their raw text), and vibrations (tracks with the artist and the album). Search, copy, add, edit, and delete. Plays vibrations as a YouTube playlist in a mini player that stays open between tools, and marks the track that plays. Imports the records of a Repository Manager server one time. After that, the Import button goes away. | On the device. It syncs to MongoDB. Each person sees only their own records. The YouTube key and the YouTube match of each track sync too. YouTube sees the videos that you play. |
+| Personal tax | Your PAYE, take-home pay, and income tax for the year, in plain language. Checks the app against your payslip (Sage), with the year-to-date totals. Plans provisional tax (IRP6) and shows the tax a retirement annuity saves. | On the device only, for each signed-in user. Personal tax, Property investment, and Finance calculators share one setup. |
+| Property investment | Your rental properties: the purchase, the bond, the monthly income and expenses, the tax on the rent, and the growth over the years. Decides whether to buy, tests rate rises, compares paying off the bond with investing, refinances, and sells. | On the device only, for each signed-in user. |
+| Finance calculators | Loan and bond repayments, what a bank can lend you, vehicle finance (with the access bond on a property you own), and savings growth, with your own figures. | On the device only, for each signed-in user. |
 | AES Encryption | Encrypts and decrypts files and text with a password. Files use the app format (`.csb`) or AES Crypt version 2 (`.aes`), which AES Crypt, pyAesCrypt, and the earlier JS AES File Encryption tool can also open. | On the device only. |
 | Base64 | Changes text and files to Base64, and back. A link such as `#/base64?token=<Base64>` opens the decoded value. An old `?token=<Base64>` link also works when its address points to this app. | On the device only. |
 | Text tools | Joins multi-line text into one line with a space, a comma, or no separator. Counts characters (spaces and line breaks included), words, lines, UTF-8 bytes, and the JavaScript length. | On the device only. |
@@ -24,7 +27,7 @@ Cyber Swiss Blade is a set of developer tools in one app. You can install it on 
 
 ## Accounts and roles
 
-Timesheet, Quotations, Repository manager, and Chat need a sign-in. AES Encryption, Base64, Text tools, Audio trimmer, On-device AI, and Docs do not.
+Timesheet, Quotations, Repository manager, Personal tax, Property investment, Finance calculators, and Chat need a sign-in. AES Encryption, Base64, Text tools, Audio trimmer, On-device AI, and Docs do not.
 
 | Part | What it does |
 | --- | --- |
@@ -61,7 +64,7 @@ The Worker has one more job: it relays Chat requests to NVIDIA NIM and Ollama Cl
 
 | Folder | What it contains |
 | --- | --- |
-| `src/core/` | The shared parts: layout, router, local database, sync, screen parts, and theme. Also the Markdown renderer (`markdown/`, used by Docs and Chat), HTTP for outside APIs (`http.ts`), WAV encoding (`wav.ts`), and the media dock (`dock.ts`, the mini player). |
+| `src/core/` | The shared parts: layout, router, local database, sync, screen parts, and theme. Also the Markdown renderer (`markdown/`, used by Docs and Chat), HTTP for outside APIs (`http.ts`), WAV encoding (`wav.ts`), the media dock (`dock.ts`, the mini player), and the finance engine (`finance/`, used by Personal tax, Property investment, and Finance calculators). |
 | `src/modules/<tool>/` | One tool. `module.ts` describes it. `view.ts` loads only when you open the tool. |
 | `src/styles/` | Colours, fonts, spacing, and layout. |
 | `shared/` | Code that the app and the Worker both use. |

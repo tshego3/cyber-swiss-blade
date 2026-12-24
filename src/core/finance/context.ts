@@ -3,7 +3,7 @@ import type { YearMonth } from './months';
 import type { Ledger, PropertyProfile, PropertySetup, PropertyStatus } from './types';
 
 // What every tab needs: the checked setup, the two stores, today's month, and the tax years to choose from.
-export interface PropertyContext {
+export interface FinanceContext {
   readonly setup: PropertySetup;
   readonly setupStore: Autosave<PropertySetup>;
   readonly ledgerStore: Autosave<Ledger>;
@@ -19,7 +19,7 @@ export function pickProperty(setup: PropertySetup, id: string | undefined, prefe
   return setup.properties.find((property) => property.id === id) ?? setup.properties.find((property) => property.status === prefer) ?? setup.properties[0];
 }
 
-export function pickYear(context: PropertyContext, value: string | undefined): number {
+export function pickYear(context: FinanceContext, value: string | undefined): number {
   const year = Number(value);
   return context.years.includes(year) ? year : context.current;
 }

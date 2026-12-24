@@ -1,10 +1,12 @@
-import { el, replaceChildren, type Child } from '../../core/dom';
-import { button, confirmAction, downloadBlob, field, toast } from '../../core/ui';
-import { newId } from '../../core/format';
+import { el, replaceChildren, type Child } from '../dom';
+import { button, confirmAction, downloadBlob, field, toast } from '../ui';
+import { newId } from '../format';
 import { bandTax, ownedProperties, payslip, primeRate, purchase, round2, taxYear } from './calc';
-import type { PropertyContext } from './context';
+import type { FinanceContext } from './context';
 import { dropProperty, exampleSetup, MAX_BANDS, MAX_PROPERTIES, formatPercent, formatRand, newProperty, parseSetup, sanitiseSetup } from './data';
-import { FIELD_GROUPS, PROPERTY_ADVANCED, PROPERTY_BASIC } from './fields';
+import { FIELD_GROUPS, PROPERTY_ADVANCED, PROPERTY_BASIC, type FinanceScope, type SetupSection } from './fields';
+import { setupGuide } from './guide';
+import { guideCard } from './guide-view';
 import { numberInput, propertyField, propertyNameField, propertyStatusField, setupField, type PropertyBinding } from './inputs';
 import { collapsible, section, stats } from './parts';
 import type { BandKey, Ledger, PropertyProfile, PropertySetup, TaxBand } from './types';
@@ -25,11 +27,19 @@ export function preview(setup: PropertySetup, ledger: Ledger, year: number): HTM
   ]);
 }
 
-export function mountSetup(container: HTMLElement, context: PropertyContext): void {
+export function mountSetup(container: HTMLElement, context: FinanceContext, scope: FinanceScope, focus?: string): void {
   const { setupStore: store, ledgerStore, canEdit } = context;
   const previewBox = el('div', { class: 'prop-preview-body' });
   const form = el('form', { class: 'stack', attrs: { novalidate: true } });
-  const refresh = (): void => replaceChildren(previewBox, [preview(sanitiseSetup(store.get()), ledgerStore.get(), context.current)]);
+  const guideBox = el('div');
+  const refresh = (): void => {
+    const current = sanitiseSetup(store.get());
+    replaceChildren(previewBox, [preview(current, ledgerStore.get(), context.current)]);
+    const open = guideBox.querySelector('details')?.open;
+    const card = guideCard(setupGuide(current, ledgerStore.get(), exampleSetup(), context.current, scope === 'tax' ? 'tax' : 'property'));
+    if (open !== undefined) card.toggleAttribute('open', open);
+    replaceChildren(guideBox, [card]);
+  };
   const update = (next: PropertySetup): void => {
     store.set(next);
     refresh();
@@ -137,29 +147,41 @@ export function mountSetup(container: HTMLElement, context: PropertyContext): vo
         propertyStatusField(bound, canEdit, refresh),
         ...PROPERTY_BASIC.map((item) => propertyField(item, bound, canEdit, refresh)),
       ]),
-      collapsible('More details', 'Purchase costs, the bond term, insurance, repairs, and empty months. The defaults suit most properties.', [
+      collapsible('More about this property (optional)', 'Purchase costs, the bond term, insurance, repairs, and empty months. The defaults suit most properties.', [
         el('div', { class: 'prop-fields' }, PROPERTY_ADVANCED.map((item) => propertyField(item, bound, canEdit, refresh, exampleProperty))),
       ]),
       canEdit && el('div', { class: 'row' }, [button({ label: `Remove ${property.name}`, icon: 'trash', variant: 'ghost', onClick: () => void removeProperty(property) })]),
     ]);
   };
 
+  const step = (id: SetupSection, number: number): HTMLElement | null => {
+    const group = FIELD_GROUPS.find((item) => item.id === id);
+    if (!group) return null;
+    const card = section(`${number}. ${group.title}${group.optional ? ' (optional)' : ''}`, group.description, groupBody(group));
+    card.dataset.section = id;
+    return card;
+  };
+
+  const propertySteps = (properties: readonly PropertyProfile[]): Child[] => [
+    el('div', { class: 'prop-section-head prop-advanced-head', attrs: { 'data-section': 'properties' } }, [
+      el('h2', { class: 'section-title', text: '1. Your properties' }),
+      el('p', { class: 'muted small', text: 'Add each property you own, and any you are thinking of buying. Set the status to "I own it" once you have bought it.' }),
+    ]),
+    ...properties.map(propertyCard),
+    canEdit && properties.length < MAX_PROPERTIES && el('div', { class: 'row' }, [button({ label: 'Add a property', icon: 'plus', variant: 'primary', onClick: addProperty })]),
+    step('rate', 2),
+  ];
+
   const renderForm = (): void => {
     const defaults = exampleSetup();
-    const properties = store.get().properties;
     replaceChildren(form, [
-      ...FIELD_GROUPS.filter((group) => group.basic).map((group, index) => section(`${index + 1}. ${group.title}`, group.description, groupBody(group))),
-      el('div', { class: 'prop-section-head prop-advanced-head' }, [
-        el('h2', { class: 'section-title', text: '2. Your properties' }),
-        el('p', { class: 'muted small', text: 'Add each property you own, and any you are thinking of buying.' }),
-      ]),
-      ...properties.map(propertyCard),
-      canEdit && properties.length < MAX_PROPERTIES && el('div', { class: 'row' }, [button({ label: 'Add a property', icon: 'plus', variant: 'primary', onClick: addProperty })]),
+      ...(scope === 'tax' ? [step('pay', 1), step('payslip', 2)] : []),
+      ...(scope === 'property' ? propertySteps(store.get().properties) : []),
       el('div', { class: 'prop-section-head prop-advanced-head' }, [
         el('h2', { class: 'section-title', text: 'Advanced settings' }),
-        el('p', { class: 'muted small', text: 'Every figure below already has a sensible default. Open a group only if you know a better figure.' }),
+        el('p', { class: 'muted small', text: 'You do not need these to start. Every figure below already has a sensible default; open a group only if you know a better figure.' }),
       ]),
-      ...FIELD_GROUPS.filter((group) => !group.basic).map((group) => collapsible(group.title, group.description, groupBody(group, defaults))),
+      ...FIELD_GROUPS.filter((group) => !group.basic && group.scope === scope).map((group) => collapsible(group.title, group.description, groupBody(group, defaults))),
     ]);
   };
 
@@ -183,8 +205,10 @@ export function mountSetup(container: HTMLElement, context: PropertyContext): vo
       .then((content) => {
         const data: unknown = JSON.parse(content);
         const parsed = parseSetup(data);
-        if (parsed) replaceSetup(parsed, 'Setup imported');
-        else toast('This file is not a property setup.', 'error');
+        if (!parsed) return toast('This file is not a property setup.', 'error');
+        return confirmAction('Import this setup?', 'Personal tax, Property investment, and Finance calculators share one setup. Importing replaces all of it, your properties included. Export your setup first to keep a copy.', 'Import').then((confirmed) => {
+          if (confirmed) replaceSetup(parsed, 'Setup imported');
+        });
       })
       .catch((error: unknown) => {
         console.error('Property setup import failed', error);
@@ -193,16 +217,22 @@ export function mountSetup(container: HTMLElement, context: PropertyContext): vo
   });
 
   const reset = async (): Promise<void> => {
-    const confirmed = await confirmAction('Reset the setup?', 'All figures go back to the example figures. Export your setup first to keep a copy.', 'Reset');
+    const confirmed = await confirmAction(
+      'Reset the setup?',
+      'Personal tax, Property investment, and Finance calculators share one setup. All of it goes back to the example figures, and your properties are replaced by the example property. Export your setup first to keep a copy.',
+      'Reset',
+    );
     if (confirmed) replaceSetup(exampleSetup(), 'Setup reset to the example figures');
   };
 
   renderForm();
+  refresh();
   replaceChildren(container, [
+    guideBox,
     el('section', { class: 'card prop-section prop-preview' }, [
       el('div', { class: 'prop-section-head' }, [
         el('h2', { class: 'section-title', text: 'Your results' }),
-        el('p', { class: 'muted small', text: 'Fill in the two steps below. Every tab recalculates as you type. Your figures stay on this device.' }),
+        el('p', { class: 'muted small', text: 'Follow the steps below. Every tab recalculates as you type. Your figures stay on this device.' }),
       ]),
       previewBox,
       el('div', { class: 'row prop-toolbar' }, [
@@ -215,4 +245,6 @@ export function mountSetup(container: HTMLElement, context: PropertyContext): vo
     ]),
     form,
   ]);
+  const target = focus ? form.querySelector<HTMLElement>(`[data-section="${focus}"]`) : null;
+  if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
 }

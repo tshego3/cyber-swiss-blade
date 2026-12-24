@@ -1,10 +1,10 @@
 import { el, type Child } from '../../core/dom';
-import { bandRows, cashFlow, grossYield, ownedProperties, position, primeRate, projection, purchase, rentalYear, round2, taxYear, taxYearDates, yieldSteps } from './calc';
-import { pickProperty, type PropertyContext } from './context';
-import { formatPercent, formatRand } from './data';
-import { collapsible, dataTable, ledger, money, notice, picker, section, stats, type Tone } from './parts';
-import { dealAnalysis } from './tools';
-import type { PropertyProfile, PropertySetup } from './types';
+import { bandRows, cashFlow, grossYield, ownedProperties, position, primeRate, projection, purchase, rentalYear, round2, taxYear, taxYearDates, yieldSteps } from '../../core/finance/calc';
+import { pickProperty, type FinanceContext } from '../../core/finance/context';
+import { formatPercent, formatRand } from '../../core/finance/data';
+import { collapsible, dataTable, irrText, ledger, money, notice, picker, propertyChoices, section, stats, type Tone } from '../../core/finance/parts';
+import { dealAnalysis } from '../../core/finance/tools';
+import type { PropertyProfile, PropertySetup } from '../../core/finance/types';
 
 const percentOf = (part: number, whole: number): number => (whole > 0 ? (part / whole) * 100 : 0);
 
@@ -16,13 +16,7 @@ function status(met: boolean): string {
   return met ? 'Meets the target' : 'Check this';
 }
 
-export const irrText = (irr: number | null): string => (irr === null ? 'No return' : formatPercent(irr, 1));
-
-export function propertyChoices(setup: PropertySetup): readonly { readonly value: string; readonly label: string }[] {
-  return setup.properties.map((item) => ({ value: item.id, label: `${item.name}${item.status === 'owned' ? '' : ' (considering)'}` }));
-}
-
-export function summaryView(context: PropertyContext): Child[] {
+export function summaryView(context: FinanceContext): Child[] {
   const { setup, current } = context;
   const book = context.ledgerStore.get();
   const owned = ownedProperties(setup);
@@ -203,7 +197,7 @@ function rentSections(setup: PropertySetup, property: PropertyProfile, year: num
   ];
 }
 
-export function propertyView(context: PropertyContext, propertyId: string | undefined): Child[] {
+export function propertyView(context: FinanceContext, propertyId: string | undefined): Child[] {
   const property = pickProperty(context.setup, propertyId);
   if (!property) return [];
   return [

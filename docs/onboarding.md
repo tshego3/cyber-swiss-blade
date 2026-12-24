@@ -99,7 +99,8 @@ You do not need a MongoDB or Cloudflare account for this part.
 | `src/core/auth-view.ts`, `admin-view.ts` | The sign-in screen, and the Administration screen for users, roles, and permissions. |
 | `shared/access.ts` | The list of restricted tools, their collections, and the default roles. The app and the Worker both read it. |
 | `src/modules/registry.ts` | The list of tools. |
-| `src/modules/<tool>/` | One tool: `timesheet`, `quotations`, `repository`, `aes`, `base64`, `text`, `audio`, `chat`, `ai`, or `docs`. |
+| `src/modules/<tool>/` | One tool: `timesheet`, `quotations`, `repository`, `tax`, `property`, `calculators`, `aes`, `base64`, `text`, `audio`, `chat`, `ai`, or `docs`. |
+| `src/core/finance/` | The finance engine that Personal tax, Property investment, and Finance calculators share: the tax and bond calculations, the shared setup, the setup page, the tool framework, the glossary for the "?" buttons, and the getting-started guide. The values in `example-setup.json` are the defaults; the code holds no tax figures of its own. |
 | `src/modules/chat/chat.worker.ts`, `src/modules/ai/models.worker.ts` | The Web Workers that run the AI models. All WebAssembly runs in workers, never on the main page. |
 | `src/styles/` | Colours, fonts, spacing, and the layout. |
 | `shared/` | Code that the app and the Worker both use. |

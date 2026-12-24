@@ -1,12 +1,29 @@
 import { el, replaceChildren } from '../../core/dom';
 import { button, confirmAction, downloadBlob } from '../../core/ui';
-import { pickProperty, pickYear, type PropertyContext } from './context';
-import { monthCashFlow, monthDeductions, monthIncome, monthlyTax, rentalYear, round2, taxYearDates, type MonthRow, type MonthlyTax, type RentalYear } from './calc';
-import { clearMonth, formatRand, recordEntry } from './data';
-import { LEDGER_LABELS } from './fields';
-import { numberInput } from './inputs';
-import { collapsible, dataTable, notice, picker, section, stats, yearChoices } from './parts';
-import { LEDGER_ITEMS, type LedgerItem, type PropertySetup } from './types';
+import { pickProperty, pickYear, type FinanceContext } from '../../core/finance/context';
+import { monthCashFlow, monthDeductions, monthIncome, monthlyTax, rentalYear, round2, type MonthRow, type MonthlyTax, type RentalYear } from '../../core/finance/calc';
+import { taxTable } from '../../core/finance/tax-sections';
+import { clearMonth, formatRand, recordEntry } from '../../core/finance/data';
+import { LEDGER_LABELS } from '../../core/finance/fields';
+import { numberInput } from '../../core/finance/inputs';
+import type { GlossaryKey } from '../../core/finance/glossary';
+import { collapsible, help, picker, section, stats, yearChoices } from '../../core/finance/parts';
+import { LEDGER_ITEMS, type LedgerItem } from '../../core/finance/types';
+
+const LEDGER_HELP: Readonly<Record<LedgerItem, GlossaryKey>> = {
+  rent: 'rent',
+  otherIncome: 'otherIncome',
+  agentFees: 'agentFee',
+  levies: 'levies',
+  rates: 'rates',
+  insurance: 'insurance',
+  bondInterest: 'bondInterest',
+  repairs: 'repairs',
+  otherDeductible: 'otherDeductible',
+  bondCapital: 'bondCapital',
+  bondCover: 'bondCover',
+  improvements: 'improvements',
+};
 
 // Rarely used columns stay hidden until you ask for them. Their estimates still count.
 const EXTRA_ITEMS: readonly LedgerItem[] = ['otherIncome', 'otherDeductible', 'improvements'];
@@ -24,53 +41,9 @@ function csv(year: RentalYear, tax: MonthlyTax): string {
   return [header, ...rows, total].map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(',')).join('\n');
 }
 
-export function taxTable(setup: PropertySetup, plan: MonthlyTax): HTMLElement[] {
-  const end = plan.year.taxYear;
-  const dates = taxYearDates(setup, end);
-  const rows = plan.months.map((month) => [
-    month.label,
-    formatRand(month.cashFlow),
-    formatRand(month.paye),
-    formatRand(month.setAside),
-    month.payToSars > 0 ? formatRand(month.payToSars) : '',
-    formatRand(month.saved),
-    formatRand(month.leftAfterTax),
-  ]);
-  const owes = plan.year.balance >= 0;
-  const after = owes
-    ? plan.dueAfterYear > 0
-      ? `After ${dates.end}: pay SARS ${formatRand(plan.dueAfterYear)} from your tax savings when it sends your assessment (ITA34).`
-      : 'You pay the tax on your rent in the year with the two IRP6 payments.'
-    : `SARS owes you a refund of about ${formatRand(-plan.year.balance)} after your assessment, because the rental runs at a loss.`;
-  return [
-    stats([
-      { label: 'Tax on your rent this year', value: formatRand(plan.setAsideTotal) },
-      { label: 'Set aside each month', value: formatRand(plan.months[0]?.setAside ?? 0) },
-      { label: 'Provisional taxpayer', value: plan.year.provisional ? 'Yes' : 'No', tone: plan.year.provisional ? 'warn' : 'ok' },
-      { label: 'PAYE from your salary', value: formatRand(plan.year.slip.monthlyPaye) },
-    ]),
-    dataTable(
-      'Tax for each month',
-      [
-        { label: 'Month' },
-        { label: 'Cash flow', numeric: true },
-        { label: 'PAYE (your employer pays)', numeric: true },
-        { label: 'Tax to set aside', numeric: true },
-        { label: 'Pay to SARS', numeric: true },
-        { label: 'Tax savings balance', numeric: true },
-        { label: 'Left after tax', numeric: true },
-      ],
-      rows,
-    ),
-    notice(owes ? 'info' : 'ok', after),
-    plan.year.provisional
-      ? notice('warn', `You are a provisional taxpayer this year. Submit an IRP6 and pay by ${dates.firstIrp6} and by ${dates.secondIrp6}.`)
-      : notice('info', 'Your employer deducts PAYE from your salary only. The tax on your rent is not in your PAYE, so move the "Tax to set aside" amount to a separate savings account on salary day.'),
-  ];
-}
 
 // Record the amounts from your statements month by month. Empty cells use the Setup estimate.
-export function mountIncome(container: HTMLElement, context: PropertyContext, propertyId: string | undefined, yearValue: string | undefined): void {
+export function mountIncome(container: HTMLElement, context: FinanceContext, propertyId: string | undefined, yearValue: string | undefined): void {
   const { setup, ledgerStore: store, canEdit } = context;
   const property = pickProperty(setup, propertyId, 'owned');
   if (!property) return;
@@ -175,8 +148,8 @@ export function mountIncome(container: HTMLElement, context: PropertyContext, pr
     el('thead', {}, [
       el('tr', {}, [
         el('th', { text: 'Month', attrs: { scope: 'col' } }),
-        ...LEDGER_ITEMS.map((item) => el('th', { class: `prop-num${extraClass(item) ? ' prop-extra-col' : ''}`, text: LEDGER_LABELS[item], attrs: { scope: 'col' } })),
-        el('th', { class: 'prop-num', text: 'Cash flow', attrs: { scope: 'col' } }),
+        ...LEDGER_ITEMS.map((item) => el('th', { class: `prop-num${extraClass(item) ? ' prop-extra-col' : ''}`, attrs: { scope: 'col' } }, [LEDGER_LABELS[item], help(LEDGER_HELP[item])])),
+        el('th', { class: 'prop-num', attrs: { scope: 'col' } }, ['Cash flow', help('cashFlow')]),
         el('th', { text: '', attrs: { scope: 'col', 'aria-label': 'Actions' } }),
       ]),
     ]),
@@ -221,7 +194,15 @@ export function mountIncome(container: HTMLElement, context: PropertyContext, pr
       ]),
     ]),
     section(`${property.name}: ${taxYearEnd} tax year`, property.status === 'owned' ? 'What you record here replaces the estimates on every tab.' : 'You are considering this property, so it is not in your tax yet.', [summary]),
-    section('Month by month', 'Type the amount from your bank, levy, municipal, or agent statement. An empty cell uses the estimate in grey. The tick copies the estimates into a month; the bin clears it.', [
+    section('Month by month', 'Type the amount from your bank, levy, municipal, or agent statement. An empty cell uses the estimate in grey. The tick copies the estimates into a month; the bin clears it. Tap a ? for what a column means.', [
+      el('div', { class: 'prop-explain' }, [
+        el('p', {}, [el('strong', { text: 'Your bond payment has two parts. ' }), 'Your bank statement shows both.']),
+        el('ul', {}, [
+          el('li', {}, [el('strong', { text: 'Bond interest' }), ' is the bank\u2019s charge for the loan. It does not lower what you owe, but SARS lets you deduct it from the rent, so it lowers your tax.']),
+          el('li', {}, [el('strong', { text: 'Bond capital' }), ' pays back the loan. It lowers what you owe, so more of the property is yours. It is your own money, so it is not a tax deduction.']),
+        ]),
+        el('p', { class: 'muted small', text: 'Bond interest + bond capital = your monthly bond instalment. Early on most of it is interest; each month a little more is capital.' }),
+      ]),
       table,
       el('div', { class: 'row' }, [toggle]),
     ]),

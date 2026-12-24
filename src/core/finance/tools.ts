@@ -466,3 +466,97 @@ export function vehicleCompare(setup: PropertySetup, property: PropertyProfile):
   const accessBond = loanSummary(`Access bond on ${property.name}`, setup.vehiclePrice, bondRate(setup, property), setup.vehicleTermMonths);
   return { standard, accessBond, monthlySaving: round2(standard.instalment - accessBond.instalment), totalSaving: round2(standard.interest - accessBond.interest) };
 }
+
+// ---------------------------------------------------------------- General calculators
+
+export function loanRate(setup: PropertySetup): number {
+  return Math.max(0, primeRate(setup) + setup.loanPrimeMargin);
+}
+
+export interface LoanRepayment {
+  readonly rate: number;
+  readonly standard: LoanSummary;
+  readonly extraMonths: number;
+  readonly extraInterest: number;
+  readonly monthsSaved: number;
+  readonly interestSaved: number;
+}
+
+// A loan or bond: the instalment, the interest over the term, and what an extra payment each month saves.
+export function loanRepayment(setup: PropertySetup): LoanRepayment {
+  const rate = loanRate(setup);
+  const standard = loanSummary('Instalment only', setup.loanAmount, rate, setup.loanTermMonths);
+  const faster = bondSchedule(setup.loanAmount, rate, setup.loanTermMonths, setup.extraMonthlyPayment);
+  const extraInterest = round2(faster.reduce((sum, month) => sum + month.interest, 0));
+  return {
+    rate,
+    standard,
+    extraMonths: faster.length,
+    extraInterest,
+    monthsSaved: Math.max(0, setup.loanTermMonths - faster.length),
+    interestSaved: round2(standard.interest - extraInterest),
+  };
+}
+
+export interface BuyingPower {
+  readonly grossMonthly: number;
+  readonly rentCounted: number;
+  readonly limit: number;
+  readonly existing: number;
+  readonly maxInstalment: number;
+  readonly maxBond: number;
+  readonly maxPrice: number;
+  readonly rate: number;
+}
+
+// What a bank can still lend you on your salary, after the bonds you already pay on the properties you own.
+export function buyingPower(setup: PropertySetup): BuyingPower {
+  const owned = ownedProperties(setup);
+  const grossMonthly = setup.monthlySalary + setup.otherMonthlyTaxable;
+  const rentCounted = round2((owned.reduce((sum, item) => sum + item.monthlyRent, 0) * setup.bankRentCountedPercent) / 100);
+  const limit = round2(((grossMonthly + rentCounted) * setup.maxInstalmentToIncome) / 100);
+  const existing = round2(owned.reduce((sum, item) => sum + purchase(setup, item).instalment, 0));
+  const maxInstalment = Math.max(0, round2(limit - existing));
+  const rate = loanRate(setup);
+  const r = rate / 100 / 12;
+  const n = setup.loanTermMonths;
+  const maxBond = round2(r === 0 ? maxInstalment * n : (maxInstalment * (1 - (1 + r) ** -n)) / r);
+  const financed = 1 - setup.loanDepositPercent / 100;
+  return { grossMonthly, rentCounted, limit, existing, maxInstalment, maxBond, maxPrice: financed > 0 ? round2(maxBond / financed) : 0, rate };
+}
+
+export interface VehicleOptions {
+  readonly standard: LoanSummary;
+  readonly accessBond: LoanSummary | null;
+  readonly property: PropertyProfile | null;
+  readonly monthlySaving: number;
+  readonly totalSaving: number;
+}
+
+// Vehicle finance, and the access bond on a property you own (the chosen one, else the first) when there is one.
+export function vehicleOptions(setup: PropertySetup, chosen?: PropertyProfile): VehicleOptions {
+  const owned = ownedProperties(setup);
+  const property = owned.find((item) => item.id === chosen?.id) ?? owned[0] ?? null;
+  if (!property) return { standard: loanSummary('Vehicle finance', setup.vehiclePrice, vehicleRate(setup), setup.vehicleTermMonths), accessBond: null, property, monthlySaving: 0, totalSaving: 0 };
+  const result = vehicleCompare(setup, property);
+  return { ...result, property };
+}
+
+export interface SavingsGrowth {
+  readonly contributed: number;
+  readonly futureValue: number;
+  readonly growth: number;
+  readonly todaysValue: number;
+  readonly rate: number;
+}
+
+// A monthly saving with monthly growth. Taxed growth is reduced by your marginal rate. Today's value removes inflation.
+export function savingsGrowth(setup: PropertySetup, year: number, ledger: Ledger = EMPTY_LEDGER): SavingsGrowth {
+  const marginal = taxYear(setup, year, ledger).assessment.marginal / 100;
+  const rate = setup.investTaxFree ? setup.savingsRate : setup.savingsRate * (1 - marginal);
+  const months = setup.savingsYears * 12;
+  const r = rate / 100 / 12;
+  const futureValue = round2(r === 0 ? setup.savingsMonthly * months : (setup.savingsMonthly * ((1 + r) ** months - 1)) / r);
+  const contributed = round2(setup.savingsMonthly * months);
+  return { contributed, futureValue, growth: round2(futureValue - contributed), todaysValue: round2(futureValue / (1 + setup.inflationRate / 100) ** setup.savingsYears), rate };
+}

@@ -1,13 +1,13 @@
 import type { Child } from '../../core/dom';
-import { projection } from './calc';
-import type { PropertyContext } from './context';
-import { formatPercent, formatRand } from './data';
-import { collapsible, dataTable, section, stats } from './parts';
+import { projection } from '../../core/finance/calc';
+import type { FinanceContext } from '../../core/finance/context';
+import { formatPercent, formatRand } from '../../core/finance/data';
+import { collapsible, dataTable, section, stats } from '../../core/finance/parts';
 
 const yesNo = (value: boolean): string => (value ? 'Yes' : 'No');
 
 // The portfolio year by year from the current tax year. Recorded months replace the estimates.
-export function growthView(context: PropertyContext): Child[] {
+export function growthView(context: FinanceContext): Child[] {
   const { setup, current } = context;
   const rows = projection(setup, current, setup.projectionYears, context.ledgerStore.get());
   const last = rows[rows.length - 1];

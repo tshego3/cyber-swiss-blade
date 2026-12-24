@@ -1,9 +1,24 @@
-import { el } from '../../core/dom';
-import { field } from '../../core/ui';
+import { el } from '../dom';
 import type { Autosave } from './autosave';
 import { isFlag, type FlagField, type NumberField, type PropertyField } from './fields';
 import { parseMonth } from './months';
+import { help, helpFor } from './parts';
 import { PROPERTY_STATUSES, type PropertyProfile, type PropertySetup, type PropertyStatus } from './types';
+
+// A labelled control with a "?" when the label or its hint names a term from the glossary.
+export function field(label: string, control: HTMLElement, hint?: string): HTMLElement {
+  const key = helpFor(label) ?? (hint ? helpFor(hint) : null);
+  return el('div', { class: 'field' }, [
+    el('span', { class: 'field-label' }, [el('label', { text: label, attrs: { for: controlId(control) } }), key && help(key)]),
+    control,
+    hint && el('span', { class: 'field-hint', text: hint }),
+  ]);
+}
+
+function controlId(control: HTMLElement): string {
+  if (!control.id) control.id = `prop-field-${crypto.randomUUID()}`;
+  return control.id;
+}
 
 export interface NumberInputOptions {
   readonly value: number | null;
@@ -49,7 +64,7 @@ export function setupField(item: NumberField | FlagField, store: Autosave<Proper
       onChange();
     });
     const hint = defaults ? `${item.hint} Default: ${defaults[item.flag] ? 'on' : 'off'}.` : item.hint;
-    return el('div', { class: 'prop-flag' }, [el('label', { class: 'check' }, [box, el('span', { text: item.label })]), el('span', { class: 'field-hint', text: hint })]);
+    return flagField(box, item.label, hint);
   }
   const input = numberInput({
     value: store.get()[item.key],
@@ -64,6 +79,11 @@ export function setupField(item: NumberField | FlagField, store: Autosave<Proper
   });
   const fallback = defaults ? `Default: ${defaults[item.key].toLocaleString('en-US')}` : undefined;
   return field(item.label, input, [item.hint, fallback].filter(Boolean).join('. ') || undefined);
+}
+
+function flagField(box: HTMLInputElement, label: string, hint: string): HTMLElement {
+  const key = helpFor(label) ?? helpFor(hint);
+  return el('div', { class: 'prop-flag' }, [el('span', { class: 'row' }, [el('label', { class: 'check' }, [box, el('span', { text: label })]), key && help(key)]), el('span', { class: 'field-hint', text: hint })]);
 }
 
 export interface PropertyBinding {
@@ -109,7 +129,7 @@ export function propertyField(item: PropertyField, binding: PropertyBinding, can
       onChange();
     });
     const hint = defaults ? `${item.hint} Default: ${defaults[item.pflag] ? 'on' : 'off'}.` : item.hint;
-    return el('div', { class: 'prop-flag' }, [el('label', { class: 'check' }, [box, el('span', { text: item.label })]), el('span', { class: 'field-hint', text: hint })]);
+    return flagField(box, item.label, hint);
   }
   if ('month' in item) {
     const input = el('input', { class: 'input mono', attrs: { type: 'month', value: binding.get()[item.month], placeholder: 'YYYY-MM', disabled: !canEdit, 'aria-label': item.label } });

@@ -43,6 +43,27 @@ export const MODULE_ACCESS = {
     defaultView: [REGISTERED],
     defaultEdit: [REGISTERED],
   },
+  tax: {
+    title: 'Personal tax',
+    collections: [],
+    ownerScoped: [],
+    defaultView: [REGISTERED],
+    defaultEdit: [REGISTERED],
+  },
+  property: {
+    title: 'Property investment',
+    collections: [],
+    ownerScoped: [],
+    defaultView: [REGISTERED],
+    defaultEdit: [REGISTERED],
+  },
+  calculators: {
+    title: 'Finance calculators',
+    collections: [],
+    ownerScoped: [],
+    defaultView: [REGISTERED],
+    defaultEdit: [REGISTERED],
+  },
 } as const satisfies Readonly<Record<string, ModuleAccess>>;
 
 export type RestrictedModuleId = keyof typeof MODULE_ACCESS;

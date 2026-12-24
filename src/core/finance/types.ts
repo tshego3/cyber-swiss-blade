@@ -1,4 +1,4 @@
-import type { ShapeOf } from '../../core/shape';
+import type { ShapeOf } from '../shape';
 
 // A band starts at "from" (rand) and taxes the amount above it at "rate" percent. The base tax of each band is calculated.
 export type TaxBand = {
@@ -159,6 +159,12 @@ export type PropertySetup = {
   readonly valuationFee: number;
   readonly vehiclePrice: number;
   readonly vehicleTermMonths: number;
+  readonly loanAmount: number;
+  readonly loanPrimeMargin: number;
+  readonly loanTermMonths: number;
+  readonly loanDepositPercent: number;
+  readonly savingsMonthly: number;
+  readonly savingsYears: number;
   readonly sellingCommissionPercent: number;
   readonly raMonthlyContribution: number;
   readonly savingsRate: number;
@@ -256,6 +262,12 @@ export const SETUP_SHAPE: ShapeOf<PropertySetup> = {
   valuationFee: 'number',
   vehiclePrice: 'number',
   vehicleTermMonths: 'number',
+  loanAmount: 'number',
+  loanPrimeMargin: 'number',
+  loanTermMonths: 'number',
+  loanDepositPercent: 'number',
+  savingsMonthly: 'number',
+  savingsYears: 'number',
   sellingCommissionPercent: 'number',
   raMonthlyContribution: 'number',
   savingsRate: 'number',

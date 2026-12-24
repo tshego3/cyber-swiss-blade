@@ -1,5 +1,5 @@
-import { getMeta, setMeta } from '../../core/db';
-import { matchesShape } from '../../core/shape';
+import { deleteMeta, getMeta, setMeta } from '../db';
+import { matchesShape } from '../shape';
 import { isJsonObject, type JsonObject, type JsonValue } from '../../../shared/protocol';
 import exampleFile from './example-setup.json';
 import { formatMonth, parseMonth, type YearMonth } from './months';
@@ -171,6 +171,12 @@ export function sanitiseSetup(setup: PropertySetup): PropertySetup {
     valuationFee: money(setup.valuationFee),
     vehiclePrice: money(setup.vehiclePrice),
     vehicleTermMonths: whole(setup.vehicleTermMonths, 1, MAX_TERM_MONTHS),
+    loanAmount: money(setup.loanAmount),
+    loanPrimeMargin: clamp(setup.loanPrimeMargin, -100, 100),
+    loanTermMonths: whole(setup.loanTermMonths, 1, MAX_TERM_MONTHS),
+    loanDepositPercent: percent(setup.loanDepositPercent),
+    savingsMonthly: money(setup.savingsMonthly),
+    savingsYears: whole(setup.savingsYears, 1, MAX_YEARS),
     sellingCommissionPercent: percent(setup.sellingCommissionPercent),
     raMonthlyContribution: money(setup.raMonthlyContribution),
     savingsRate: change(setup.savingsRate),
@@ -224,6 +230,24 @@ export function newProperty(id: string, name: string, start: YearMonth): Propert
 
 function metaKey(base: string, userId: string): string {
   return `${base}:${userId || 'guest'}`;
+}
+
+// Figures saved on this device before the Finance modules needed a sign-in belong to the first person who signs in.
+// The setup and the records move together, and only to someone with neither, so one person's records never land
+// on another person's properties.
+export async function adoptDeviceData(userId: string): Promise<void> {
+  if (!userId) return;
+  const bases = [SETUP_META, LEDGER_META];
+  const mine = await Promise.all(bases.map((base) => getMeta(metaKey(base, userId))));
+  if (mine.some((value) => value !== undefined)) return;
+  const shared = await Promise.all(bases.map((base) => getMeta(metaKey(base, ''))));
+  if (shared.every((value) => value === undefined)) return;
+  for (const [index, base] of bases.entries()) {
+    const value = shared[index];
+    if (value === undefined) continue;
+    await setMeta(metaKey(base, userId), value);
+    await deleteMeta(metaKey(base, ''));
+  }
 }
 
 export interface LoadedSetup {

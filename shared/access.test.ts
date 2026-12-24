@@ -15,12 +15,14 @@ describe('module access', () => {
     expect(isOwnerScoped('repository_imports')).toBe(true);
   });
 
-  it('gives registered users the timesheet, chat, and repository but not quotations by default', () => {
-    expect(grantsFor([], defaultRoleMap())).toEqual({ timesheet: { view: true, edit: true }, quotations: { view: false, edit: false }, chat: { view: true, edit: true }, repository: { view: true, edit: true } });
+  it('gives registered users the timesheet, chat, repository, and finance modules but not quotations by default', () => {
+    const full = { view: true, edit: true };
+    expect(grantsFor([], defaultRoleMap())).toEqual({ timesheet: full, quotations: { view: false, edit: false }, chat: full, repository: full, tax: full, property: full, calculators: full });
   });
 
   it('gives administrators everything and treats edit as view', () => {
-    expect(grantsFor([ADMINISTRATORS], {})).toEqual({ timesheet: { view: true, edit: true }, quotations: { view: true, edit: true }, chat: { view: true, edit: true }, repository: { view: true, edit: true } });
+    const full = { view: true, edit: true };
+    expect(grantsFor([ADMINISTRATORS], {})).toEqual({ timesheet: full, quotations: full, chat: full, repository: full, tax: full, property: full, calculators: full });
     expect(grantsFor(['sales'], { quotations: { view: [], edit: ['sales'] } }).quotations).toEqual({ view: true, edit: true });
     expect(grantsFor(['viewers'], { quotations: { view: ['viewers'], edit: [] } }).quotations).toEqual({ view: true, edit: false });
   });

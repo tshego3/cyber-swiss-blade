@@ -283,3 +283,153 @@ details.prop-collapsible > * + * {
 .prop-hide-extra .prop-extra-col {
   display: none;
 }
+
+.prop-help-wrap {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: var(--space-1);
+}
+
+.prop-help {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  transition:
+    border-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.prop-help:hover,
+.prop-help:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+@media (pointer: coarse) {
+  .prop-help {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.prop-help-pop {
+  max-width: min(380px, calc(100vw - 32px));
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.55;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+
+.prop-help-pop strong {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-base);
+}
+
+.prop-help-pop p {
+  margin: 0;
+}
+
+.prop-explain {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+
+.prop-explain p,
+.prop-explain ul {
+  margin: 0;
+}
+
+.prop-explain ul {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-5);
+}
+
+.prop-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prop-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.prop-step:first-child {
+  border-top: 0;
+}
+
+.prop-step-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.prop-step[data-done] .prop-step-mark {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.prop-step-body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.prop-step-body p {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .prop-step {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .prop-step > .button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+.prop-link {
+  color: var(--accent-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

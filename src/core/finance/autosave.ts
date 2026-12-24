@@ -1,4 +1,4 @@
-import { el } from '../../core/dom';
+import { el } from '../dom';
 
 const SAVE_DELAY_MS = 500;
 

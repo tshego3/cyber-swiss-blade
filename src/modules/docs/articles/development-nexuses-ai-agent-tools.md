@@ -105,7 +105,7 @@ Use both events to get both notifications. Use `Stop` only to prevent duplicate 
 
    **Result:** The notification shows.
 
-macOS:
+macOS (with a sound):
 
 ```json
 {
@@ -114,17 +114,31 @@ macOS:
       "matcher": "idle_prompt",
       "hooks": [{
         "type": "command",
-        "command": "osascript -e 'display notification \"Claude is waiting\" with title \"Claude Code\"'"
+        "command": "osascript -e 'display notification \"Claude is waiting\" with title \"Claude Code\"'; afplay /System/Library/Sounds/Glass.aiff 2>/dev/null || true"
       }]
     }],
     "Stop": [{
       "hooks": [{
         "type": "command",
-        "command": "osascript -e 'display notification \"Claude finished\" with title \"Claude Code\"'"
+        "command": "osascript -e 'display notification \"Claude finished\" with title \"Claude Code\"'; afplay /System/Library/Sounds/Hero.aiff 2>/dev/null || true"
       }]
     }]
   }
 }
+```
+
+The notification itself is silent: macOS shows it for Script Editor, and plays a sound only if Script Editor may play sounds. The `afplay` command plays the sound in all cases. Each event has a different sound, so you can hear which one occurred: **Glass** when Claude waits, **Hero** when Claude finishes.
+
+To use a different sound, change the file name. The system sounds are in `/System/Library/Sounds/`: `Basso`, `Blow`, `Bottle`, `Frog`, `Funk`, `Glass`, `Hero`, `Morse`, `Ping`, `Pop`, `Purr`, `Sosumi`, `Submarine`, and `Tink`. Test a sound in Terminal first:
+
+```bash
+afplay /System/Library/Sounds/Glass.aiff
+```
+
+To use only the notification sound, add `sound name` to the AppleScript and remove `afplay`. Then turn on **System Settings > Notifications > Script Editor > Play sound for notification**.
+
+```bash
+osascript -e 'display notification "Claude is waiting" with title "Claude Code" sound name "Glass"'
 ```
 
 Linux (needs `notify-send`):
@@ -391,6 +405,14 @@ Replace the text in square brackets with your values.
 - Generate API controller template for [entity/resource].
 
 ## Troubleshooting
+
+### The macOS notification makes no sound
+
+`display notification` plays a sound only when Script Editor may play notification sounds. Add `afplay` to the hook command, as in [Add the desktop notification](#add-the-desktop-notification). If you hear nothing, run the `afplay` command in Terminal and check the volume and the output device.
+
+### The macOS notification does not show
+
+Open **System Settings > Notifications > Script Editor** and turn on **Allow notifications**. Then run `/hooks` in Claude Code.
 
 ### TokenEconomizer does not work
 

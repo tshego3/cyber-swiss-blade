@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exampleSetup } from './data';
-import { affordability, annuitySaving, basicAmount, dealAnalysis, internalRate, payOffOrInvest, presentValue, provisionalPlan, refinance, sale, stressTest, vehicleCompare } from './tools';
+import { affordability, annuitySaving, basicAmount, vehicleOptions, dealAnalysis, internalRate, payOffOrInvest, presentValue, provisionalPlan, refinance, sale, stressTest, vehicleCompare } from './tools';
 import type { PropertyProfile, PropertySetup } from './types';
 
 const DEFAULTS = exampleSetup();
@@ -143,5 +143,13 @@ describe('bond decisions', () => {
     const result = vehicleCompare(setup, { ...HOME, primeMargin: -2.5 });
     expect(result.standard.instalment).toBe(6_787.59);
     expect(result.accessBond.instalment).toBe(6_118.88);
+  });
+
+  it('compares vehicle finance with the access bond on the property you choose', () => {
+    const second: PropertyProfile = { ...HOME, id: 'property-2', primeMargin: -1 };
+    const two = { ...setup, properties: [HOME, second] };
+    expect(vehicleOptions(two).property?.id).toBe(HOME.id);
+    expect(vehicleOptions(two, second).accessBond?.rate).toBeCloseTo(9.75, 4);
+    expect(vehicleOptions({ ...setup, properties: [] }).accessBond).toBeNull();
   });
 });

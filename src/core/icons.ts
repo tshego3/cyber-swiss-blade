@@ -58,6 +58,8 @@ const ICON_PATHS = {
   mic: [rect(9, 3, 6, 11, 3), 'M5.5 11a6.5 6.5 0 0 0 13 0', 'M12 17.5V21', 'M8.5 21h7'],
   blade: ['M5 13.5L18.6 5.2c1.7-.9 2.8.8 1.4 1.9L12.4 13.5', rect(3, 13.5, 18, 6, 3), circle(6, 16.5, 1)],
   building: ['M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16', 'M3 21h18', 'M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2', 'M10.5 21v-2.5h3V21'],
+  receipt: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 8h6', 'M9 12h6', 'M9 16h4'],
+  calculator: [rect(5, 3, 14, 18, 2), 'M8 7h8', 'M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01'],
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;
